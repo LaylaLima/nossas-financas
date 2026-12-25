@@ -1,6 +1,6 @@
 import { authPassword, deriveKEK, inviteKey, importDataKey, encryptBytes, decryptBytes, encryptJSON, decryptJSON, randomBytes, newSalt, b64url, unb64url } from './crypto.js';
 import { createBackend } from './backend.js';
-import { MESES, MESES_LONGOS, WISH_LISTS, EXTRA_COLORS, templateItems, val, isPaid, r2, monthStats, yearStats, parsePlanilha, cardUse } from './data.js';
+import { MESES, MESES_LONGOS, WISH_LISTS, EXTRA_COLORS, templateItems, corDoGrupo, val, isPaid, r2, monthStats, yearStats, parsePlanilha, cardUse } from './data.js';
 import { brl, donut, hbars, timeChart, gauge } from './charts.js';
 import { analyze, parseQuick, incomeStats } from './insights.js';
 import { BUY_CATS, catOf, categorize, parseItems, parcelIn, parcelIdx, monthsOf, isoToday } from './buys.js';
@@ -127,7 +127,7 @@ function setTheme(t) {
 }
 function paintTheme() {
   const b = $('#themeBtn'); if (b) { b.innerHTML = isDark() ? SUN : MOON; b.title = isDark() ? 'Deixar claro' : 'Deixar escuro'; }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark() ? '#1A1C13' : '#FAF7F0');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark() ? '#171419' : '#F5F1EC');
   $$('[data-theme-opt]').forEach(x => x.classList.toggle('on', x.dataset.themeOpt === themePref()));
 }
 $('#themeBtn')?.addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
@@ -419,8 +419,8 @@ function tabPainel(root) {
   const dpct = pct(st.despesas, prev.despesas);
 
   const pOnde = chartPref('onde', 'rosca'), pAno = chartPref('ano', 'bar'), pCard = chartPref('cards', 'barras');
-  const ondeData = despGroups.map(x => ({ label: x.g.name, value: x.total, color: x.g.color }));
-  const cardColors = ['#5B6B3A', '#B8954A', '#8C7AA0', '#6E9A8C', '#C07A3E', '#C48A8A', '#9A9480', '#D4B26A', '#3F4A26', '#A88B5A'];
+  const ondeData = despGroups.map(x => ({ label: x.g.name, value: x.total, color: corDoGrupo(x.g) }));
+  const cardColors = ['#7A5C99', '#B08A5E', '#9C86B5', '#6C86A8', '#B5657D', '#CF9AAB', '#8F8799', '#CDAF86', '#5B3F78', '#A98BA8'];
   const cardData = cards.map((x, i) => ({
     label: x.c.name + (x.paid ? ' ✓' : ''), value: x.v, color: cardColors[i % cardColors.length], max: x.c.limit || 0,
     extra: [x.c.limit ? `disponível ${brl(cardUse(x.c).avail)} de ${brl(x.c.limit)}` : '', x.pv ? `${x.v >= x.pv ? '▲' : '▼'} ${brl(Math.abs(x.v - x.pv))} vs mês anterior` : ''].filter(Boolean).join(' · ')
@@ -512,13 +512,13 @@ function tabPainel(root) {
     return `<section class="card">
     <div class="card-h"><h3>Como a renda variou</h3><span class="muted small">${inc.variable ? 'renda variável' : 'renda estável'}</span></div>
     <div class="kpis three"><div class="kpi"><small>Mês mais fraco</small><b>${brl(inc.min)}</b></div><div class="kpi"><small>Média</small><b>${brl(inc.avg)}</b></div><div class="kpi"><small>Mês mais forte</small><b>${brl(inc.max)}</b></div></div>
-    ${timeChart(ms.map(mShort), [{ name: 'Renda', color: '#6B7B45', values: vs }], 'line', { name: 'Média', color: '#B8954A', values: ms.map(() => inc.avg) })}
+    ${timeChart(ms.map(mShort), [{ name: 'Renda', color: '#7A5C99', values: vs }], 'line', { name: 'Média', color: '#B08A5E', values: ms.map(() => inc.avg) })}
     <p class="muted small">Dica: planejem as contas fixas pelo mês mais fraco. O que entrar acima disso vai para a reserva ou para a obra.</p>
   </section>`; })()}
 
   <section class="card">
     <div class="card-h"><h3>Ano ${year}: entrou x saiu</h3>${chartToggle('ano', [['bar', 'Colunas'], ['line', 'Linhas']], pAno)}</div>
-    ${timeChart(labels, [{ name: 'Renda', color: '#6B7B45', values: ys.map(s => s.renda) }, { name: 'Despesas', color: '#B5714E', values: ys.map(s => s.despesas) }], pAno, { name: 'Saldo acumulado', color: '#B8954A', values: ys.map(s => s.acumulado) })}
+    ${timeChart(labels, [{ name: 'Renda', color: '#7A5C99', values: ys.map(s => s.renda) }, { name: 'Despesas', color: '#B5657D', values: ys.map(s => s.despesas) }], pAno, { name: 'Saldo acumulado', color: '#B08A5E', values: ys.map(s => s.acumulado) })}
   </section>
 
   ${model.obra && model.etapas.length ? (() => { const os = obraStats(model.etapas, model.obraBuys); const t = model.obra.terreno; return `<section class="card casa-sum" data-go="casa">
@@ -716,7 +716,7 @@ function tabPlano(root) {
 
   // valores de cada mês em aberto, para mudar ali mesmo
   const editBox = (l, total) => { const ms = Object.keys(l.vals || {}).filter(k => Number(l.vals[k]?.v) > 0 && (!l.vals[k].p || k >= start)).sort(), nx = ms.length ? shiftMonth(ms[ms.length - 1], 1) : m;
-    return `<details class="more edit" data-ed="${esc(l.id)}" ${S.planOpen?.has(l.id) ? 'open' : ''}><summary>✏️ Mudar valores</summary><div class="edit-g">
+    return `<details class="more edit" data-ed="${esc(l.id)}" ${S.planOpen?.has(l.id) ? 'open' : ''}><summary>Mudar valores</summary><div class="edit-g">
       <label class="full">Nome<input data-pname="${esc(l.id)}" value="${esc(l.name)}" maxlength="50"></label>
       ${total != null ? `<label class="full">Total da dívida<input inputmode="decimal" data-debttot="${esc(l.id)}" value="${total ? num(total) : ''}"></label>` : ''}
       ${[...ms, nx].map(k => { const x = l.vals?.[k]; return `<label>${mLabel(k)}${x?.p ? ' ✓ pago' : k === nx ? ' (novo)' : ''}<input inputmode="decimal" data-mval="${esc(l.id)}" data-mm="${k}" value="${x?.v ? num(x.v) : ''}" placeholder="0,00" ${x?.p ? 'disabled' : ''}></label>`; }).join('')}
@@ -779,7 +779,7 @@ function tabPlano(root) {
     <div class="card-h"><h3>Pagar em ${mShort(m)}</h3><b>${brl(paySum)}</b></div>
     ${pays.length ? `<ul class="wl steps">${pays.map(({ l, sub }) => `<li class="${isPaid(l, m) ? 'done' : ''}"><label class="chk step"><input type="checkbox" data-paid="${esc(l.id)}" ${isPaid(l, m) ? 'checked' : ''}><b>${esc(l.name)}<small class="muted">${sub}</small></b></label><span class="val">${brl(val(l, m))}</span></li>`).join('')}</ul>` : '<p class="muted">Nada lançado neste mês.</p>'}
     <div class="flow"><span>Entra</span><b>${brl(st.renda)}</b><span>Cartões e dívidas</span><b>− ${brl(paySum)}</b><span>Outras contas e cofrinho</span><b>− ${brl(other)}</b><span class="tot">${st.saldo >= 0 ? 'Sobra' : 'Falta'}</span><b class="tot ${st.saldo >= 0 ? 'pos' : 'neg'}">${brl(Math.abs(st.saldo))}</b></div>
-    ${inc.length ? `<details class="more" data-ed="renda" ${S.planOpen?.has('renda') ? 'open' : ''}><summary>✏️ Mudar a renda de ${mShort(m)}</summary>${inc.map(l => `<div class="ln"><span class="ln-n">${esc(l.name)}</span>${moneyInput(l, m)}</div>`).join('')}</details>` : ''}
+    ${inc.length ? `<details class="more" data-ed="renda" ${S.planOpen?.has('renda') ? 'open' : ''}><summary>Mudar a renda de ${mShort(m)}</summary>${inc.map(l => `<div class="ln"><span class="ln-n">${esc(l.name)}</span>${moneyInput(l, m)}</div>`).join('')}</details>` : ''}
     ${st.saldo < 0 && pays.length ? '<p class="muted small">Se não der para pagar tudo, use "Parcelar" abaixo antes do vencimento. Evitem pagar só o mínimo.</p>' : ''}
   </section>
 
@@ -865,7 +865,7 @@ function tabPlano(root) {
   fd?.addEventListener('submit', act(fd && $('button', fd), async () => {
     const v = money(fd.t.value), n = Math.min(48, Math.max(1, Math.round(Number(fd.x.value)) || 1)), name = fd.n.value.trim(); if (!v || !name) return false;
     const card = fd.k.value === 'cartao'; let g = card ? model.cardGroup : await ensureGroup('dividas');
-    if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B8954A', order: 1 }; await save(g); }
+    if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B08A5E', order: 1 }; await save(g); }
     if (!model.plano) await savePlano({});
     await save({ type: 'line', group: g.id, name, ...(card ? {} : { total: v }), order: model.linesOf(g.id).length, vals: spread(v, n, m) }, `adicionou ${name} ao plano: ${brl(v)}`);
   }, 'Adicionado! O plano foi recalculado.'));
@@ -908,8 +908,8 @@ function showPlan(box, plan) {
       const need = (k) => pick.some(([r, v]) => r.sec === k && v === 'new');
       if (need('divida')) gid.divida = (await ensureGroup('dividas')).id;
       if (need('cofrinho')) gid.cofrinho = (await ensureGroup('cofrinho')).id;
-      if (need('cartao')) { let g = model.cardGroup; if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B8954A', order: 1 }; await save(g); } gid.cartao = g.id; }
-      if (need('renda')) { let g = model.groups.find(x => x.kind === 'renda'); if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'renda', name: 'Renda da família', kind: 'renda', color: '#6B7B45', order: -1 }; await save(g); } gid.renda = g.id; }
+      if (need('cartao')) { let g = model.cardGroup; if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B08A5E', order: 1 }; await save(g); } gid.cartao = g.id; }
+      if (need('renda')) { let g = model.groups.find(x => x.kind === 'renda'); if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'renda', name: 'Renda da família', kind: 'renda', color: '#7A5C99', order: -1 }; await save(g); } gid.renda = g.id; }
       pick.forEach(([r, v], i) => {
         const cur = v === 'new' ? { type: 'line', group: gid[r.sec], name: r.name, order: 100 + i, vals: {} } : S.items.get(v);
         const mv = mergeVals(cur, r.vals, f.rep.checked); kept += mv.kept;
@@ -1015,13 +1015,13 @@ function tabOrcamento(root) {
   </div>
   <div class="row wrap toolbar">
     <button class="btn small ghost" id="copyprev">⤵ Copiar valores de ${mShort(shiftMonth(S.month, -1))}</button>
-    <button class="btn small ${S.edit ? '' : 'ghost'}" id="edit">${S.edit ? '✓ Concluir edição' : '✏️ Editar categorias'}</button>
+    <button class="btn small ${S.edit ? '' : 'ghost'}" id="edit">${S.edit ? '✓ Concluir edição' : 'Editar categorias'}</button>
   </div>
   ${model.groups.map(g => {
     const tot = st.byGroup.find(x => x.g.id === g.id);
     const lines = model.linesOf(g.id);
     return `<details class="grp" data-g="${esc(g.id)}" ${open.has(g.id) || S.edit ? 'open' : ''}>
-      <summary><span class="dot" style="background:${g.color}"></span>
+      <summary><span class="dot" style="background:${corDoGrupo(g)}"></span>
         ${S.edit ? `<input class="gname" data-gname="${esc(g.id)}" value="${esc(g.name)}" maxlength="40">` : `<span class="gn">${esc(g.name)}</span>`}
         <b class="gt" data-gt="${esc(g.id)}">${brl(tot?.total)}</b></summary>
       ${g.kind === 'renda' ? (() => { const inc = incomeStats(model, S.month); const rec = r2(lines.reduce((s, l) => s + (isPaid(l, S.month) ? val(l, S.month) : 0), 0));
@@ -1156,7 +1156,7 @@ function tabCartoes(root) {
   <form id="f-card" class="card row"><input name="n" placeholder="+ nome do novo cartão" maxlength="30" required><button class="btn small">Adicionar cartão</button></form>
   <section class="card">
     <h3>Faturas dos últimos 6 meses</h3>
-    ${timeChart(months.map(mShort), [{ name: 'Total cartões', color: '#B8954A', values: months.map(m => r2(cards.reduce((s, c) => s + val(c, m), 0))) }], chartPref('cardhist', 'bar'))}
+    ${timeChart(months.map(mShort), [{ name: 'Total cartões', color: '#B08A5E', values: months.map(m => r2(cards.reduce((s, c) => s + val(c, m), 0))) }], chartPref('cardhist', 'bar'))}
     ${chartToggle('cardhist', [['bar', 'Colunas'], ['line', 'Linha']], chartPref('cardhist', 'bar'))}
   </section>`;
   bindMonth(root); bindToggles(root);
@@ -1198,7 +1198,7 @@ function tabCartoes(root) {
   $('#f-card', root).addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B8954A', order: 1 }; await save(g); }
+      if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B08A5E', order: 1 }; await save(g); }
       await save({ type: 'line', group: g.id, name: ev.target.n.value.trim(), order: model.cards.length, vals: {} }, `adicionou o cartão ${ev.target.n.value.trim()}`); viewMain();
     } catch (e) { toast(errMsg(e)); }
   });
@@ -1358,7 +1358,7 @@ const payLabelOf = (b) => payLabel(b, b.card ? S.items.get(b.card)?.name : null)
 function obraSetupItems() {
   const out = [];
   let g = model.groups.find(x => x.key === 'obra');
-  if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'obra', name: 'Terreno e obra', kind: 'despesa', color: '#4F5D33', order: model.groups.length }; out.push(g); }
+  if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'obra', name: 'Terreno e obra', kind: 'despesa', color: '#5B3F78', order: model.groups.length }; out.push(g); }
   if (!model.sysLine('obra')) out.push({ id: crypto.randomUUID(), type: 'line', group: g.id, sys: 'obra', name: 'Obra (PIX, dinheiro, boleto…)', order: 0, vals: {} });
   if (!model.sysLine('terreno')) out.push({ id: crypto.randomUUID(), type: 'line', group: g.id, sys: 'terreno', name: 'Parcela do terreno', order: 1, vals: {} });
   if (!model.etapas.length) ETAPAS.forEach(([name], i) => out.push({ id: crypto.randomUUID(), type: 'etapa', name, order: i, pct: 0, budget: null }));
@@ -1408,9 +1408,9 @@ function viewObra(root) {
   const recent = [...buys].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b._at || 0) - (a._at || 0));
   const kindData = OBRA_KINDS.map(k => ({ label: `${k.i} ${k.n}`, value: r2(buys.filter(b => (b.okind || 'material') === k.k).reduce((s, b) => s + b.total, 0)), color: k.c })).filter(x => x.value);
   const payMap = {}; buys.forEach(b => { const l = payLabelOf({ ...b, n: 1 }).replace(' · à vista', ''); payMap[l] = r2((payMap[l] || 0) + b.total); });
-  const payColors = ['#5B6B3A', '#B8954A', '#6E9A8C', '#8C7AA0', '#C07A3E', '#C48A8A', '#9A9480'];
+  const payColors = ['#7A5C99', '#B08A5E', '#6C86A8', '#9C86B5', '#B5657D', '#CF9AAB', '#8F8799'];
   const payData = Object.entries(payMap).sort((a, b) => b[1] - a[1]).map(([l, v], i) => ({ label: l, value: v, color: payColors[i % payColors.length] }));
-  const etData = etapas.map((e, i) => ({ label: e.name, value: st.spentBy[e.id] || 0, color: '#A87B3A', max: Number(e.budget) || 0 })).filter(x => x.value);
+  const etData = etapas.map((e, i) => ({ label: e.name, value: st.spentBy[e.id] || 0, color: '#B08A5E', max: Number(e.budget) || 0 })).filter(x => x.value);
   const months = Array.from({ length: 9 }, (_, i) => shiftMonth(nowMonth(), i - 5));
   const flow = months.map(m => r2(buys.reduce((s, b) => s + parcelIn(b, m), 0)));
   let acc = r2(buys.filter(b => b.first < months[0]).reduce((s, b) => s + monthsOf(b).filter(x => x < months[0]).reduce((t, x) => t + parcelIn(b, x), 0), 0));
@@ -1435,7 +1435,7 @@ function viewObra(root) {
     <div id="oprev"></div>
   </section>
 
-  <div class="card-h etapas-h"><h3>Etapas</h3><button class="btn small ${S.edit ? '' : 'ghost'}" id="oedit">${S.edit ? '✓ Concluir' : '✏️ Editar etapas'}</button></div>
+  <div class="card-h etapas-h"><h3>Etapas</h3><button class="btn small ${S.edit ? '' : 'ghost'}" id="oedit">${S.edit ? '✓ Concluir' : 'Editar etapas'}</button></div>
   ${etapas.map(e => {
     const sp = st.spentBy[e.id] || 0, bud = Number(e.budget) || 0, p = Number(e.pct) || 0;
     const eb = recent.filter(b => b.etapa === e.id);
@@ -1461,7 +1461,7 @@ function viewObra(root) {
     ${chartPref('obraEt', 'barras') === 'barras' ? hbars(etData) : chartPref('obraEt', 'barras') === 'tipo' ? donut(kindData, brlShortTxt(st.spent), 'na obra') : donut(payData, brlShortTxt(st.spent), 'na obra')}
   </section>
   <section class="card"><h3>Quanto sai do bolso por mês (com parcelas)</h3>
-    ${timeChart(months.map(mShort), [{ name: 'Pago no mês', color: '#A87B3A', values: flow }], 'bar', { name: 'Acumulado', color: '#5B6B3A', values: accLine })}
+    ${timeChart(months.map(mShort), [{ name: 'Pago no mês', color: '#B08A5E', values: flow }], 'bar', { name: 'Acumulado', color: '#7A5C99', values: accLine })}
   </section>
   <section class="card"><div class="card-h"><h3>Todas as compras</h3><span class="muted small">${buys.length} · ${brl(r2(buys.reduce((s, b) => s + b.total, 0)))}</span></div>
     <ul class="buys">${recent.slice(0, 40).map(buyRow).join('')}</ul></section>` : ''}`;

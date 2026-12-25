@@ -84,7 +84,7 @@ function pathFor(s, labels, L, slot, y, dashed = false) {
 }
 
 // Medidor semicircular (pago x falta)
-export function gauge(frac, color = '#5B6B3A') {
+export function gauge(frac, color = '#7A5C99') {
   frac = Math.max(0, Math.min(1, frac || 0));
   const a = Math.PI * (1 - frac), R = 70, cx = 90, cy = 85;
   const x = cx + R * Math.cos(a), y = cy - R * Math.sin(a);

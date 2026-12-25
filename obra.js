@@ -22,12 +22,12 @@ export const ETAPAS = [
 ];
 
 export const OBRA_KINDS = [
-  { k: 'material', n: 'Material', i: '🧱', c: '#A87B3A' },
-  { k: 'mao', n: 'Mão de obra', i: '👷', c: '#5B6B3A' },
-  { k: 'projeto', n: 'Projeto e taxas', i: '📐', c: '#8C7AA0' },
-  { k: 'equip', n: 'Equipamentos e aluguel', i: '🚜', c: '#6E9A8C' },
-  { k: 'terreno', n: 'Terreno', i: '📍', c: '#8A6A2E' },
-  { k: 'outros', n: 'Outros', i: '📦', c: '#B3AA90' }
+  { k: 'material', n: 'Material', i: '🧱', c: '#B08A5E' },
+  { k: 'mao', n: 'Mão de obra', i: '👷', c: '#7A5C99' },
+  { k: 'projeto', n: 'Projeto e taxas', i: '📐', c: '#9C86B5' },
+  { k: 'equip', n: 'Equipamentos e aluguel', i: '🚜', c: '#6C86A8' },
+  { k: 'terreno', n: 'Terreno', i: '📍', c: '#8A6248' },
+  { k: 'outros', n: 'Outros', i: '📦', c: '#B5AABB' }
 ];
 export const kindOf = (k) => OBRA_KINDS.find(x => x.k === k) || OBRA_KINDS[OBRA_KINDS.length - 1];
 
