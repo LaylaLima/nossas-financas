@@ -1,5 +1,6 @@
 // "Inteligência" do app: análises automáticas feitas no próprio aparelho (os dados nunca saem descriptografados).
-import { val, isPaid, r2, monthStats, MESES_LONGOS, cardUse } from './data.js';
+import { dueList, isPlanned } from './plano.js';
+import { val, r2, monthStats, MESES_LONGOS, cardUse } from './data.js';
 import { brl } from './charts.js';
 
 const shift = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -11,7 +12,7 @@ export const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, 
 // Linha recorrente = teve valor em pelo menos 2 dos 3 meses anteriores
 export function recurring(model, m) {
   const prev = [1, 2, 3].map(k => shift(m, -k));
-  return [...model.allLines()].map(l => {
+  return [...model.allLines()].filter(l => !isPlanned(model, l)).map(l => {
     const vs = prev.map(p => val(l, p)).filter(v => v > 0);
     return { l, n: vs.length, est: r2(avg(vs)), last: val(l, prev[0]) };
   }).filter(x => x.n >= 2);
@@ -30,7 +31,10 @@ export function incomeStats(model, m, n = 6) {
 export function forecast(model, m) {
   const rec = recurring(model, m);
   const kindOf = (l) => model.groupOf(l)?.kind;
-  const despesas = r2(rec.filter(x => kindOf(x.l) !== 'renda').reduce((s, x) => s + x.est, 0));
+  // o que já está lançado no mês (faturas, parcelas, dívidas) vale mais que a estimativa das contas que se repetem
+  const st = monthStats(model, m);
+  const despesas = r2(st.despesas + rec.filter(x => kindOf(x.l) !== 'renda' && !val(x.l, m)).reduce((s, x) => s + x.est, 0));
+  if (st.renda) return { renda: st.renda, rendaMax: st.renda, rendaAvg: st.renda, variable: false, despesas, saldo: r2(st.renda - despesas), saldoMax: r2(st.renda - despesas) };
   const inc = incomeStats(model, m);
   // previsão prudente: usa o mês mais fraco de renda dos últimos meses
   const renda = inc ? inc.min : r2(rec.filter(x => kindOf(x.l) === 'renda').reduce((s, x) => s + x.est, 0));
@@ -72,15 +76,17 @@ export function analyze(model, m, today = new Date()) {
     if (st.renda && st.renda > inc.avg * 1.15) out.push({ level: 'good', icon: '📈', text: `A renda de ${mName(m)} (${brl(st.renda)}) veio <b>${Math.round((st.renda / inc.avg - 1) * 100)}% acima</b> da média. Boa hora para reforçar a reserva.` });
   }
 
-  // 3) Cartões: vencimento, limite e aumento fora do normal
+  // 3) Cartões: vencimento (inclusive das faturas do começo do mês que vem) e aumento fora do normal
+  for (const x of dueList(model, today)) {
+    if (!(isCurrent || (m === shift(curMonth, 1) && x.m === m))) continue;
+    const dm = `${String(x.date.getDate()).padStart(2, '0')}/${String(x.date.getMonth() + 1).padStart(2, '0')}`;
+    const nm = `A fatura do <b>${esc(x.c.name)}</b> (${brl(x.v)})`;
+    if (x.days < 0) { out.push({ level: 'bad', icon: '⏰', text: `${nm} venceu em ${dm} e não está marcada como paga.` }); score -= 20; }
+    else if (x.days <= 5) { out.push({ level: 'warn', icon: '📅', text: `${nm} vence ${x.days === 0 ? '<b>hoje</b>' : `em <b>${x.days} dia${x.days > 1 ? 's' : ''}</b> (${dm})`}.` }); score -= 5; }
+    else out.push({ level: 'info', icon: '📅', text: `${nm} vence em <b>${dm}</b>. Separem esse valor.` });
+  }
   for (const c of model.cards) {
     const v = val(c, m); if (!v) continue;
-    const paid = isPaid(c, m);
-    if (isCurrent && c.due && !paid) {
-      const days = Number(c.due) - today.getDate();
-      if (days < 0) { out.push({ level: 'bad', icon: '⏰', text: `A fatura do <b>${esc(c.name)}</b> (${brl(v)}) venceu dia ${c.due} e não está marcada como paga.` }); score -= 20; }
-      else if (days <= 5) { out.push({ level: 'warn', icon: '📅', text: `A fatura do <b>${esc(c.name)}</b> (${brl(v)}) vence ${days === 0 ? '<b>hoje</b>' : `em <b>${days} dia${days > 1 ? 's' : ''}</b>`}.` }); score -= 5; }
-    }
     const hist = [1, 2, 3].map(k => val(c, shift(m, -k))).filter(x => x > 0);
     const a = avg(hist);
     if (hist.length >= 2 && v > a * 1.25 && v - a > 100) {
@@ -124,7 +130,7 @@ export function analyze(model, m, today = new Date()) {
   if (fc.renda || fc.despesas) {
     out.push({ level: fc.saldo >= 0 ? 'info' : 'warn', icon: '🔮', text: fc.variable && fc.rendaMax > fc.renda
       ? `Previsão para ${mName(shift(m, 1))}: despesas ~${brl(fc.despesas)}. Com a renda variando entre ${brl(fc.renda)} e ${brl(fc.rendaMax)}, deve ${fc.saldo >= 0 ? 'sobrar' : 'ficar entre faltar'} <b>${fc.saldo >= 0 ? `de ${brl(fc.saldo)} a ${brl(fc.saldoMax)}` : `${brl(-fc.saldo)} e ${fc.saldoMax >= 0 ? `sobrar ${brl(fc.saldoMax)}` : `faltar ${brl(-fc.saldoMax)}`}`}</b>.`
-      : `Previsão para ${mName(shift(m, 1))} (pelas contas que se repetem): renda ~${brl(fc.renda)}, despesas ~${brl(fc.despesas)} → ${fc.saldo >= 0 ? 'sobra' : 'falta'} <b>~${brl(Math.abs(fc.saldo))}</b>.` });
+      : `Previsão para ${mName(shift(m, 1))} (o que já foi lançado + contas que se repetem): renda ~${brl(fc.renda)}, despesas ~${brl(fc.despesas)} → ${fc.saldo >= 0 ? 'sobra' : 'falta'} <b>~${brl(Math.abs(fc.saldo))}</b>.` });
   }
 
   // 8) Casamento: em quanto tempo dá para comprar o que falta

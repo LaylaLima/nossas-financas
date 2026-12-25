@@ -6,6 +6,10 @@ App de finanças do casal, com **criptografia de ponta a ponta**: lançamentos, 
 
 ## O que o app tem
 
+- **Início**: quanto sobra ou falta, o que pagar (com botão "Paguei"), o próximo passo e as metas. Os gráficos ficam em "Ver gráficos e análises".
+- **Lançar (+)**: gastei, paguei uma conta, recebi dinheiro ou tenho uma dívida nova.
+- **Plano**: *Quitar* (cartões e outras dívidas, parcelar fatura, mudar valores), *Mês a mês* (resultado recalculado), *Guardar* (cofrinho) e *Passos* (passo a passo e nome limpo). Dá para importar um plano em `.json`. **Não suba o arquivo do plano no GitHub**: ele tem os valores de vocês.
+- **Contas**: Cartões e Orçamento. Os Ajustes ficam no botão do topo.
 - **Painel**: dá para entender o mês só batendo o olho. Mostra quanto sobra ou falta, quanto já foi pago, para onde vai o dinheiro, os cartões e o ano inteiro (renda x despesas e saldo acumulado). Cada gráfico pode trocar de tipo (rosca, barras, colunas ou linhas).
 - **Orçamento**: as mesmas categorias da planilha (Renda, Cartões, Pessoal, Impostos, Transporte, Despesas pessoais, Lazer, Investimentos, Dependentes). Tem valor por mês, um "pago" no lugar de pintar de verde e um botão para copiar os valores do mês anterior. Dá para criar, renomear e apagar categorias e linhas.
 - **Cartões**: valor da fatura de cada cartão em destaque, para os dois mudarem rápido. Tem "fatura paga", limite opcional (com % usado) e um gráfico dos últimos 6 meses.
@@ -113,6 +117,7 @@ Com o `config.js` vazio, o app roda em **modo teste**: simula as contas e o serv
 |---|---|
 | `index.html`, `style.css` | página e visual |
 | `app.js` | telas (painel, orçamento, cartões, casamento, ajustes) |
+| `plano.js` | cálculos do plano, passo a passo e lista de enxoval |
 | `data.js` | categorias, cálculos e importação da planilha |
 | `charts.js` | gráficos (rosca, barras, colunas, linhas, medidor) |
 | `xlsx.js` | leitor de .xlsx (roda no aparelho, sem enviar a planilha) |

@@ -8,14 +8,21 @@ export async function createBackend(cfg) {
 
 async function supabaseBackend(cfg) {
   const { createClient } = await import(SUPABASE_JS);
-  const sb = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  // nenhuma chamada fica esperando para sempre se o servidor não responder
+  const fetchT = (url, o = {}) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+    if (o.signal) { if (o.signal.aborted) c.abort(); else o.signal.addEventListener('abort', () => c.abort()); }
+    return fetch(url, { ...o, signal: c.signal }).finally(() => clearTimeout(t));
+  };
+  const sb = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { global: { fetch: fetchT } });
   const chk = ({ data, error }) => { if (error) throw error; return data; };
   let uid = null;
 
   return {
     remote: true,
     async getUser() {
-      const { data } = await sb.auth.getSession();
+      const { data, error } = await sb.auth.getSession();
+      if (error && /retryable/i.test(error.name || '')) throw error; // servidor fora do ar: não é "deslogado"
       const u = data?.session?.user || null; uid = u?.id || null; return u;
     },
     async signIn(email, pw) { chk(await sb.auth.signInWithPassword({ email, password: pw })); },
