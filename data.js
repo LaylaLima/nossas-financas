@@ -5,17 +5,23 @@ export const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 export const MESES_LONGOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 export const TEMPLATE = [
-  { key: 'renda', name: 'Renda da família', kind: 'renda', color: '#6B7B45', lines: ['Salário {p1}', 'Salário {p2}', 'Freelas', 'Gratificações', 'Premiações', 'Juros de investimentos', 'Outros'] },
-  { key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B8954A', lines: ['Cartão 1', 'Cartão 2'] },
-  { key: 'pessoal', name: 'Pessoal', kind: 'despesa', color: '#8C7AA0', lines: ['Plano de celular {p1}', 'Plano de celular {p2}', 'Internet', 'Detran', 'Habilitação'] },
-  { key: 'impostos', name: 'Impostos', kind: 'despesa', color: '#9A9480', lines: ['IR', 'INSS'] },
-  { key: 'transporte', name: 'Carro / Moto / Transporte', kind: 'despesa', color: '#C07A3E', lines: ['Prestação', 'Seguro', 'Combustível', 'Lava jato', 'IPVA', 'Revisão/Consertos', 'Multas', 'Uber'] },
-  { key: 'despesas', name: 'Despesas pessoais', kind: 'despesa', color: '#C48A8A', lines: ['Cosméticos + Higiene', 'Cabeleireiro', 'Roupas + Sapatos', 'Lavanderia', 'Academia', 'Cursos', 'Outros'] },
-  { key: 'lazer', name: 'Lazer', kind: 'despesa', color: '#6E9A8C', lines: ['Restaurantes', 'Café/Bar/Sorveteria', 'Viagens', 'Hotel', 'Passeios', 'Outros'] },
-  { key: 'invest', name: 'Investimentos', kind: 'despesa', color: '#8FA35A', lines: ['{p1}', '{p2}'] },
-  { key: 'dependentes', name: 'Dependentes', kind: 'despesa', color: '#D4B26A', lines: ['Escola/Faculdade', 'Cursos extras', 'Material escolar', 'Esportes/Uniformes', 'Mesada', 'Passeios/Férias', 'Vestuário', 'Saúde/Medicamentos', 'Outros'] }
+  { key: 'renda', name: 'Renda da família', kind: 'renda', color: '#7A5C99', lines: ['Salário {p1}', 'Salário {p2}', 'Freelas', 'Gratificações', 'Premiações', 'Juros de investimentos', 'Outros'] },
+  { key: 'cartoes', name: 'Cartões', kind: 'cartao', color: '#B08A5E', lines: ['Cartão 1', 'Cartão 2'] },
+  { key: 'pessoal', name: 'Pessoal', kind: 'despesa', color: '#9C86B5', lines: ['Plano de celular {p1}', 'Plano de celular {p2}', 'Internet', 'Detran', 'Habilitação'] },
+  { key: 'impostos', name: 'Impostos', kind: 'despesa', color: '#8F8799', lines: ['IR', 'INSS'] },
+  { key: 'transporte', name: 'Carro / Moto / Transporte', kind: 'despesa', color: '#B5657D', lines: ['Prestação', 'Seguro', 'Combustível', 'Lava jato', 'IPVA', 'Revisão/Consertos', 'Multas', 'Uber'] },
+  { key: 'despesas', name: 'Despesas pessoais', kind: 'despesa', color: '#CF9AAB', lines: ['Cosméticos + Higiene', 'Cabeleireiro', 'Roupas + Sapatos', 'Lavanderia', 'Academia', 'Cursos', 'Outros'] },
+  { key: 'lazer', name: 'Lazer', kind: 'despesa', color: '#6C86A8', lines: ['Restaurantes', 'Café/Bar/Sorveteria', 'Viagens', 'Hotel', 'Passeios', 'Outros'] },
+  { key: 'invest', name: 'Investimentos', kind: 'despesa', color: '#5F8C88', lines: ['{p1}', '{p2}'] },
+  { key: 'dependentes', name: 'Dependentes', kind: 'despesa', color: '#CDAF86', lines: ['Escola/Faculdade', 'Cursos extras', 'Material escolar', 'Esportes/Uniformes', 'Mesada', 'Passeios/Férias', 'Vestuário', 'Saúde/Medicamentos', 'Outros'] }
 ];
-export const EXTRA_COLORS = ['#A88B5A', '#7A8FA0', '#B5655A', '#6E8B5E', '#C9A25A', '#9C7A9A', '#5E7A6E'];
+export const EXTRA_COLORS = ['#A98BA8', '#7A8FB0', '#B5566B', '#7A9A8A', '#C79A6B', '#9C7A9A', '#5F7F86'];
+
+// Cofres antigos guardam as cores do visual anterior: aqui elas viram as novas só na tela.
+const CORES_ANTIGAS = {
+  '#6B7B45': '#7A5C99', '#B8954A': '#B08A5E', '#8C7AA0': '#9C86B5', '#9A9480': '#8F8799', '#C07A3E': '#B5657D', '#C48A8A': '#CF9AAB', '#6E9A8C': '#6C86A8', '#8FA35A': '#5F8C88', '#D4B26A': '#CDAF86', '#A8583C': '#9A3F5E', '#4F5D33': '#5B3F78', '#A88B5A': '#A98BA8', '#7A8FA0': '#7A8FB0', '#B5655A': '#B5566B', '#6E8B5E': '#7A9A8A', '#C9A25A': '#C79A6B', '#5E7A6E': '#5F7F86'
+};
+export const corDoGrupo = (g) => (g.key === 'cofrinho' && g.color === '#B8954A' ? '#4F7F86' : CORES_ANTIGAS[g.color] || g.color);
 
 export const WISH_LISTS = [
   { key: 'eletro', name: 'Eletrodomésticos' },

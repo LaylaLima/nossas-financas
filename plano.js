@@ -9,8 +9,8 @@ export const monthDiff = (a, b) => { const [y1, m1] = a.split('-').map(Number), 
 // Categorias do Orçamento usadas pelo plano (os valores têm mês certo, então não são copiados nem "previstos")
 export const PLAN_KEYS = ['dividas', 'cofrinho'];
 export const PLAN_GROUPS = {
-  dividas: { key: 'dividas', name: 'Dívidas e empréstimos', kind: 'despesa', color: '#A8583C' },
-  cofrinho: { key: 'cofrinho', name: 'Cofrinho', kind: 'despesa', color: '#B8954A' }
+  dividas: { key: 'dividas', name: 'Dívidas e empréstimos', kind: 'despesa', color: '#9A3F5E' },
+  cofrinho: { key: 'cofrinho', name: 'Cofrinho', kind: 'despesa', color: '#4F7F86' }
 };
 // Linha que não deve ser repetida sozinha no mês seguinte
 export const isPlanned = (model, l) => !!l.closed || PLAN_KEYS.includes(model.groupOf(l)?.key);

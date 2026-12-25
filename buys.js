@@ -7,19 +7,19 @@ const diffM = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = 
 export const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 export const BUY_CATS = [
-  { k: 'alimentacao', n: 'Alimentação', i: '🍫', c: '#C9A25A', w: 'pacoca paçoca mercado supermercado atacadao assai ifood lanche pizza hamburguer padaria pao acougue carne frango peixe restaurante comida chocolate doce bolo cafe cha bebida refrigerante suco cerveja vinho fruta hortifruti feira leite queijo biscoito bolacha arroz feijao sorvete acai salgado marmita' },
-  { k: 'higiene', n: 'Higiene e beleza', i: '🧴', c: '#C48A8A', w: 'pasta dente escova shampoo xampu condicionador sabonete desodorante perfume maquiagem batom creme hidratante protetor absorvente fralda barbeador gilete cosmetico esmalte cabelo cabeleireiro manicure unha depilacao fio dental' },
-  { k: 'roupas', n: 'Roupas e calçados', i: '👖', c: '#8C7AA0', w: 'calca calcas camisa camiseta blusa vestido sapato sapatos tenis meia meias cueca calcinha sutia jaqueta casaco moletom short shorts saia bermuda roupa roupas bolsa chinelo sandalia bone pijama biquini sunga renner riachuelo cea zara shein' },
-  { k: 'saude', n: 'Saúde', i: '💊', c: '#B5655A', w: 'farmacia drogaria remedio medicamento medico consulta exame dentista vitamina hospital plano saude psicologo terapia oculos lente' },
-  { k: 'transporte', n: 'Transporte', i: '🚗', c: '#7A8FA0', w: 'uber 99 taxi gasolina combustivel etanol alcool posto estacionamento pedagio onibus metro passagem oficina pneu oleo mecanico lava jato' },
-  { k: 'casa', n: 'Casa', i: '🏠', c: '#6E9A8C', w: 'panela movel moveis cama mesa toalha lencol travesseiro limpeza detergente sabao amaciante vassoura rodo decoracao ferramenta lampada luz agua gas aluguel condominio eletro geladeira fogao microondas cortina tapete utensilio copo prato talher tv televisao notebook celular fone' },
-  { k: 'lazer', n: 'Lazer', i: '🎉', c: '#8FA35A', w: 'cinema show ingresso bar balada viagem hotel pousada passeio parque jogo game festa aniversario presente praia' },
-  { k: 'assinaturas', n: 'Assinaturas', i: '📺', c: '#9A9480', w: 'netflix spotify prime amazon disney hbo max globoplay youtube deezer icloud google assinatura mensalidade app' },
-  { k: 'pets', n: 'Pets', i: '🐾', c: '#A8B86A', w: 'racao pet petshop veterinario vet areia coleira brinquedo cachorro gato banho tosa' },
-  { k: 'casamento', n: 'Casamento', i: '💍', c: '#D4B26A', w: 'casamento buffet noiva noivo alianca convite convites cerimonia fotografo decoracao lembrancinha padrinhos madrinhas' },
-  { k: 'educacao', n: 'Educação', i: '📚', c: '#C07A3E', w: 'curso faculdade livro livros material escola apostila mensalidade escolar' },
-  { k: 'obra', n: 'Obra e terreno', i: '🏗️', c: '#8A6A2E', w: 'cimento areia brita tijolo bloco telha piso porcelanato argamassa tinta pedreiro obra terreno vergalhao ferragem madeireira' },
-  { k: 'outros', n: 'Outros', i: '📦', c: '#B3AA90', w: '' }
+  { k: 'alimentacao', n: 'Alimentação', i: '🍫', c: '#C79A6B', w: 'pacoca paçoca mercado supermercado atacadao assai ifood lanche pizza hamburguer padaria pao acougue carne frango peixe restaurante comida chocolate doce bolo cafe cha bebida refrigerante suco cerveja vinho fruta hortifruti feira leite queijo biscoito bolacha arroz feijao sorvete acai salgado marmita' },
+  { k: 'higiene', n: 'Higiene e beleza', i: '🧴', c: '#CF9AAB', w: 'pasta dente escova shampoo xampu condicionador sabonete desodorante perfume maquiagem batom creme hidratante protetor absorvente fralda barbeador gilete cosmetico esmalte cabelo cabeleireiro manicure unha depilacao fio dental' },
+  { k: 'roupas', n: 'Roupas e calçados', i: '👖', c: '#9C86B5', w: 'calca calcas camisa camiseta blusa vestido sapato sapatos tenis meia meias cueca calcinha sutia jaqueta casaco moletom short shorts saia bermuda roupa roupas bolsa chinelo sandalia bone pijama biquini sunga renner riachuelo cea zara shein' },
+  { k: 'saude', n: 'Saúde', i: '💊', c: '#B5566B', w: 'farmacia drogaria remedio medicamento medico consulta exame dentista vitamina hospital plano saude psicologo terapia oculos lente' },
+  { k: 'transporte', n: 'Transporte', i: '🚗', c: '#7A8FB0', w: 'uber 99 taxi gasolina combustivel etanol alcool posto estacionamento pedagio onibus metro passagem oficina pneu oleo mecanico lava jato' },
+  { k: 'casa', n: 'Casa', i: '🏠', c: '#6C86A8', w: 'panela movel moveis cama mesa toalha lencol travesseiro limpeza detergente sabao amaciante vassoura rodo decoracao ferramenta lampada luz agua gas aluguel condominio eletro geladeira fogao microondas cortina tapete utensilio copo prato talher tv televisao notebook celular fone' },
+  { k: 'lazer', n: 'Lazer', i: '🎉', c: '#5F8C88', w: 'cinema show ingresso bar balada viagem hotel pousada passeio parque jogo game festa aniversario presente praia' },
+  { k: 'assinaturas', n: 'Assinaturas', i: '📺', c: '#8F8799', w: 'netflix spotify prime amazon disney hbo max globoplay youtube deezer icloud google assinatura mensalidade app' },
+  { k: 'pets', n: 'Pets', i: '🐾', c: '#8FA88F', w: 'racao pet petshop veterinario vet areia coleira brinquedo cachorro gato banho tosa' },
+  { k: 'casamento', n: 'Casamento', i: '💍', c: '#CDAF86', w: 'casamento buffet noiva noivo alianca convite convites cerimonia fotografo decoracao lembrancinha padrinhos madrinhas' },
+  { k: 'educacao', n: 'Educação', i: '📚', c: '#B5657D', w: 'curso faculdade livro livros material escola apostila mensalidade escolar' },
+  { k: 'obra', n: 'Obra e terreno', i: '🏗️', c: '#8A6248', w: 'cimento areia brita tijolo bloco telha piso porcelanato argamassa tinta pedreiro obra terreno vergalhao ferragem madeireira' },
+  { k: 'outros', n: 'Outros', i: '📦', c: '#B5AABB', w: '' }
 ];
 const CAT_WORDS = BUY_CATS.flatMap(c => c.w.split(' ').filter(Boolean).map(w => [w, c.k]));
 export const catOf = (k) => BUY_CATS.find(c => c.k === k) || BUY_CATS[BUY_CATS.length - 1];

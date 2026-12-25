@@ -1,6 +1,6 @@
 # ✦ Nossas Finanças
 
-Visual nas cores do casamento: verde oliva, champagne, off-white e dourado. Os títulos usam a fonte Cormorant Garamond e os textos a Jost, as duas do Google Fonts. Tem modo claro, escuro ou automático: use o botão ☀/☾ no topo ou vá em Ajustes > Aparência.
+Visual em ameixa, pérola e champagne. Os títulos usam a fonte Cormorant Garamond e os textos a Manrope, as duas do Google Fonts. Tem modo claro, escuro ou automático: use o botão ☀/☾ no topo ou vá em Ajustes > Aparência.
 
 App de finanças do casal, com **criptografia de ponta a ponta**: lançamentos, divisão de contas, resumo do mês e metas.
 
