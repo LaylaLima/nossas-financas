@@ -18,7 +18,7 @@ export const BUY_CATS = [
   { k: 'pets', n: 'Pets', i: '🐾', c: '#8FA88F', w: 'racao pet petshop veterinario vet areia coleira brinquedo cachorro gato banho tosa' },
   { k: 'casamento', n: 'Casamento', i: '💍', c: '#CDAF86', w: 'casamento buffet noiva noivo alianca convite convites cerimonia fotografo decoracao lembrancinha padrinhos madrinhas' },
   { k: 'educacao', n: 'Educação', i: '📚', c: '#B5657D', w: 'curso faculdade livro livros material escola apostila mensalidade escolar' },
-  { k: 'obra', n: 'Obra e terreno', i: '🏗️', c: '#8A6248', w: 'cimento areia brita tijolo bloco telha piso porcelanato argamassa tinta pedreiro obra terreno vergalhao ferragem madeireira' },
+  { k: 'obra', n: 'Reparos', i: '🔧', c: '#8A6248', w: 'cimento areia brita tijolo bloco telha piso porcelanato argamassa tinta pedreiro vergalhao ferragem madeireira' },
   { k: 'outros', n: 'Outros', i: '📦', c: '#B5AABB', w: '' }
 ];
 const CAT_WORDS = BUY_CATS.flatMap(c => c.w.split(' ').filter(Boolean).map(w => [w, c.k]));

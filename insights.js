@@ -70,7 +70,7 @@ export function analyze(model, m, today = new Date()) {
     const fixas = r2(recurring(model, m).filter(x => model.groupOf(x.l)?.kind !== 'renda').reduce((s, x) => s + x.est, 0));
     const folga = r2(inc.min - fixas);
     out.push({ level: folga < 0 ? 'warn' : 'info', icon: '〰️', text: `A renda de vocês varia: de <b>${brl(inc.min)}</b> (mês mais fraco) a <b>${brl(inc.max)}</b> nos últimos ${inc.n} meses (média ${brl(inc.avg)}). ` +
-      (folga >= 0 ? `Mesmo no mês mais fraco, as contas que se repetem (~${brl(fixas)}) cabem. O que vier acima de ${brl(inc.min)} pode ir direto para a reserva ou para a obra.`
+      (folga >= 0 ? `Mesmo no mês mais fraco, as contas que se repetem (~${brl(fixas)}) cabem. O que vier acima de ${brl(inc.min)} pode ir direto para a reserva.`
                   : `No mês mais fraco, as contas que se repetem (~${brl(fixas)}) passariam a renda em ${brl(-folga)}. Vale ter uma reserva de pelo menos esse valor.`) });
     if (st.renda && st.renda < inc.avg * 0.85) out.push({ level: 'warn', icon: '📉', text: `A renda de ${mName(m)} (${brl(st.renda)}) está <b>${Math.round((1 - st.renda / inc.avg) * 100)}% abaixo</b> da média dos últimos meses.` });
     if (st.renda && st.renda > inc.avg * 1.15) out.push({ level: 'good', icon: '📈', text: `A renda de ${mName(m)} (${brl(st.renda)}) veio <b>${Math.round((st.renda / inc.avg - 1) * 100)}% acima</b> da média. Boa hora para reforçar a reserva.` });

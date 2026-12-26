@@ -14,12 +14,8 @@ App de finanças do casal, com **criptografia de ponta a ponta**: lançamentos, 
 - **Painel**: dá para entender o mês só batendo o olho. Mostra quanto sobra ou falta, quanto já foi pago, para onde vai o dinheiro, os cartões e o ano inteiro (renda x despesas e saldo acumulado). Cada gráfico pode trocar de tipo (rosca, barras, colunas ou linhas).
 - **Orçamento**: as mesmas categorias da planilha (Renda, Cartões, Pessoal, Impostos, Transporte, Despesas pessoais, Lazer, Investimentos, Dependentes). Tem valor por mês, um "pago" no lugar de pintar de verde e um botão para copiar os valores do mês anterior. Dá para criar, renomear e apagar categorias e linhas.
 - **Cartões**: valor da fatura de cada cartão em destaque, para os dois mudarem rápido. Tem "fatura paga", limite opcional (com % usado) e um gráfico dos últimos 6 meses.
-- **🏡 Casa** (tem três partes):
-  - **🏗️ Obra:** etapas (projeto, fundação, alvenaria, telhado, elétrica, hidráulica, pisos, pintura…), cada uma com % de avanço, valor orçado e valor gasto. Na hora de registrar uma compra, é só escrever do seu jeito, por exemplo *"30 sacos de cimento 1.150 no pix, areia 600 pix"* ou *"porcelanato 4.800 no itaú 1 em 6x"*. O app entende a forma de pagamento (PIX, dinheiro, débito, boleto ou qual cartão), se foi à vista ou parcelado, e sugere a etapa e o tipo (material, mão de obra, projeto/taxas…). Também mostra gráficos por etapa, por tipo e por forma de pagamento, quanto sai do bolso por mês e a previsão do custo total.
-  - **📍 Terreno:** valor, entrada, parcelas e vencimento. Mostra quanto já foi pago, quanto falta e quando quita.
-  - **🛋️ Enxoval:** as listas de compras da casa.
-
-  Tudo o que é pago no cartão entra na fatura daquele cartão (e as parcelas nas faturas seguintes). O que é pago em PIX, dinheiro, débito ou boleto, e as parcelas do terreno, entram sozinhos no Orçamento, na categoria "Terreno e obra".
+- **🛋️ Casa**: as listas de compras do enxoval.
+- **Meta do cofrinho**: R$ 5.000. Dá para mudar em Plano › Guardar.
 - **Limite dos cartões:** informe o limite total de cada cartão. O disponível diminui com as compras lançadas (parcelas futuras também ocupam o limite) e volta quando a fatura é marcada como paga. O botão "conferir com o banco" acerta o valor com o app do banco. No topo aparece o total somando todos os cartões.
 - **Gastos detalhados de cada cartão** (botão 🧾 em cada cartão): escreva do seu jeito, por exemplo *"dia 03/11 500 paçoca, 700 2x calças, 400 pasta de dente"* ou *"tv 1200 em 3x"*. O app:
   - separa os itens, a data e as parcelas;

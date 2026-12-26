@@ -247,12 +247,10 @@ textarea:focus{outline:2px solid var(--pri)}
 .prev-f .lim{flex-direction:row;align-items:center;margin:0}
 .prev-f select{width:auto;padding:6px 8px}
 
-/* casa: obra e terreno */
+/* abas internas */
 .segtabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:10px 0}
 .segtabs button{flex:1;font:inherit;font-size:14px;border:0;background:none;color:var(--muted);padding:9px 4px;border-radius:9px;cursor:pointer;white-space:nowrap}
 .segtabs button.on{background:var(--pri);color:#fff;font-weight:700}
-.hero.obra{background:linear-gradient(135deg,#c2410c,#f59f00)}
-.hero.terreno{background:linear-gradient(135deg,#7c4a1e,#b7791f)}
 .alert{border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
 .alert.warn{background:color-mix(in srgb,var(--warn) 18%,transparent)}
 .alert.info{background:var(--pri-2)}
@@ -311,8 +309,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold-2);outline-
 .hero-split b,.hero-sub b{color:#F3E2B8}
 .hero.bad{background:linear-gradient(135deg,#5E2E22 0%,#8C4A33 60%,#A8683F 100%)}
 .hero.cards-hero{background:linear-gradient(135deg,#3F4A26 0%,#6A6A35 55%,#9C7E3E 100%)}
-.hero.obra{background:linear-gradient(135deg,#6B5225 0%,#9C7A3A 55%,#C4A15C 100%)}
-.hero.terreno{background:linear-gradient(135deg,#4C4A2A 0%,#7A6A3E 55%,#A8915E 100%)}
 .hero.wed{background:linear-gradient(135deg,#7A6A3E 0%,#A88B5A 55%,#CDB07A 100%)}
 .prog{background:var(--champ)}
 .prog i{background:linear-gradient(90deg,var(--pri),var(--gold))}
@@ -525,8 +521,6 @@ body,input,.hero-v,.kpi b,.big,.d-c,.g-t,.monthbar b,.lim-top b,.money{font-vari
 .card-h h3::after,.card>h3::after,.hero::before,.hero::after,.tabbar button.on::before{display:none}
 .hero,.hero.cards-hero,.hero.wed{background:#39234F;border:0;border-radius:24px;box-shadow:none}
 .hero.bad{background:#7A2E48}
-.hero.obra{background:#54405F}
-.hero.terreno{background:#4A3F57}
 .hero small,.eq{color:#D9CEE1}
 .hero-v,.eq b{color:#F3ECE2}
 .hero-split b,.hero-sub b{color:#E9DFD1}

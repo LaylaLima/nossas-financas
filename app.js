@@ -4,7 +4,6 @@ import { MESES, MESES_LONGOS, WISH_LISTS, EXTRA_COLORS, templateItems, corDoGrup
 import { brl, donut, hbars, timeChart, gauge } from './charts.js';
 import { analyze, parseQuick, incomeStats } from './insights.js';
 import { BUY_CATS, catOf, categorize, parseItems, parcelIn, parcelIdx, monthsOf, isoToday } from './buys.js';
-import { ETAPAS, OBRA_KINDS, kindOf, PAYS, payLabel, guessKind, guessEtapa, parseObra, obraStats, terrenoParcelas } from './obra.js';
 
 import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
 
@@ -54,21 +53,19 @@ function errMsg(e) {
 /* ================= estado ================= */
 const S = {
   be: null, user: null, mem: null, hid: null, dk: null, dkRaw: null, pw: null,
-  items: new Map(), tab: ({ casamento: 'casa' })[LS.get('tab')] || LS.get('tab') || 'painel', casaSeg: LS.get('casaSeg') || 'obra', month: nowMonth(), edit: false,
+  items: new Map(), tab: ({ casamento: 'casa' })[LS.get('tab')] || LS.get('tab') || 'painel', month: nowMonth(), edit: false,
   unsub: null, live: false, online: [], pending: false, flash: new Set(), cardView: null, prefill: null
 };
 const chartPref = (k, def) => LS.get('chart_' + k) || def;
 
 const model = {
-  get groups() { return [...S.items.values()].filter(i => i.type === 'group').sort((a, b) => a.order - b.order); },
+  // o antigo grupo de terreno e obra só aparece se ainda tiver algum valor lançado
+  get groups() { return [...S.items.values()].filter(i => i.type === 'group' && (i.key !== 'obra' || this.linesOf(i.id).some(l => Object.values(l.vals || {}).some(x => Number(x?.v) > 0)))).sort((a, b) => a.order - b.order); },
   linesOf(gid) { return [...S.items.values()].filter(i => i.type === 'line' && i.group === gid).sort((a, b) => a.order - b.order || String(a.name).localeCompare(b.name)); },
   get cardGroup() { return this.groups.find(g => g.kind === 'cartao'); },
   get cards() { const g = this.cardGroup; return g ? this.linesOf(g.id) : []; },
   allLines() { return [...S.items.values()].filter(i => i.type === 'line'); },
   groupOf(l) { return S.items.get(l.group); },
-  get etapas() { return [...S.items.values()].filter(i => i.type === 'etapa').sort((a, b) => a.order - b.order); },
-  get obra() { return [...S.items.values()].filter(i => i.type === 'obra').sort((a, b) => (b._at || 0) - (a._at || 0))[0] || null; },
-  get obraBuys() { return this.allBuys().filter(b => b.obra); },
   sysLine(k) { return [...S.items.values()].find(i => i.type === 'line' && i.sys === k) || null; },
   groupByKey(k) { return this.groups.find(g => g.key === k) || null; },
   get debts() { const g = this.groupByKey('dividas'); return g ? this.linesOf(g.id) : []; },
@@ -378,7 +375,7 @@ function viewMain() {
   $$('[data-nav]').forEach(b => b.addEventListener('click', () => (b.dataset.nav === 'add' ? openAdd() : go(b.dataset.nav === 'contas' ? LS.get('contasSeg') || 'cartoes' : b.dataset.nav))));
   $$('[data-ct]').forEach(b => b.addEventListener('click', () => go(b.dataset.ct)));
   $('#home')?.addEventListener('click', () => go('painel'));
-  ({ painel: tabInicio, analise: tabPainel, plano: tabPlano, orcamento: tabOrcamento, cartoes: tabCartoes, casa: tabCasa, ajustes: tabAjustes }[S.tab] || tabInicio)($('#tab'));
+  ({ painel: tabInicio, analise: tabPainel, plano: tabPlano, orcamento: tabOrcamento, cartoes: tabCartoes, casa: tabCasamento, ajustes: tabAjustes }[S.tab] || tabInicio)($('#tab'));
   applyFlash(app); paintPresence(); avSync();
 }
 $('#setBtn')?.addEventListener('click', () => { if (!S.dk) return toast('Entre no cofre primeiro.'); S.tab = 'ajustes'; viewMain(); scrollTo(0, 0); });
@@ -438,19 +435,6 @@ function tabPainel(root) {
   if (bData.length) ai.items.push({ level: 'info', icon: catOf(Object.keys(bCat).sort((x, y) => bCat[y] - bCat[x])[0]).i, text: `Nos gastos detalhados dos cartões, o que mais pesou foi <b>${esc(bData[0].label.replace(/^\S+\s/, ''))}</b> (${brl(bData[0].value)}, ${Math.round(bData[0].value / bTot * 100)}%).` });
   const fut = r2(model.allBuys().reduce((s, b) => s + monthsOf(b).filter(x => x > S.month).reduce((t, x) => t + parcelIn(b, x), 0), 0));
   if (fut) ai.items.push({ level: 'info', icon: '📆', text: `Já existem <b>${brl(fut)}</b> em parcelas marcadas para os próximos meses.` });
-  if (model.obra && model.etapas.length) {
-    const os = obraStats(model.etapas, model.obraBuys);
-    if (os.bUsed != null && os.bUsed > os.bPct + 10) ai.items.unshift({ level: 'warn', icon: '🏗️', text: `Obra: nas etapas orçadas, <b>${os.bUsed}% do valor</b> já foi gasto, mas o avanço é de <b>${os.bPct}%</b>. Vale revisar os custos.` });
-    model.etapas.forEach(e => { const sp = os.spentBy[e.id] || 0; if (e.budget && sp > e.budget) ai.items.unshift({ level: 'warn', icon: '🧱', text: `A etapa <b>${esc(e.name)}</b> passou do orçado em ${brl(sp - e.budget)}.` }); });
-    const obM = r2(model.obraBuys.reduce((s, b) => s + parcelIn(b, S.month), 0));
-    if (obM) ai.items.push({ level: 'info', icon: '🏗️', text: `A obra pesa <b>${brl(obM)}</b> neste mês (${st.despesas ? Math.round(obM / st.despesas * 100) : 0}% das despesas).` });
-    const t = model.obra.terreno, tl = model.sysLine('terreno');
-    if (t?.dia && S.month === nowMonth() && val(tl, S.month) && !isPaid(tl, S.month)) {
-      const d = Number(t.dia) - new Date().getDate();
-      if (d < 0) ai.items.unshift({ level: 'bad', icon: '📍', text: `A parcela do terreno (${brl(val(tl, S.month))}) venceu dia ${t.dia} e não está marcada como paga.` });
-      else if (d <= 5) ai.items.unshift({ level: 'warn', icon: '📍', text: `A parcela do terreno (${brl(val(tl, S.month))}) vence ${d === 0 ? '<b>hoje</b>' : `em <b>${d} dia${d > 1 ? 's' : ''}</b>`}.` });
-    }
-  }
   const acts = [...S.items.values()].filter(i => i._at && i._what).sort((a, b) => b._at - a._at).slice(0, 6);
   root.innerHTML = `
   ${monthBar()}
@@ -513,19 +497,13 @@ function tabPainel(root) {
     <div class="card-h"><h3>Como a renda variou</h3><span class="muted small">${inc.variable ? 'renda variável' : 'renda estável'}</span></div>
     <div class="kpis three"><div class="kpi"><small>Mês mais fraco</small><b>${brl(inc.min)}</b></div><div class="kpi"><small>Média</small><b>${brl(inc.avg)}</b></div><div class="kpi"><small>Mês mais forte</small><b>${brl(inc.max)}</b></div></div>
     ${timeChart(ms.map(mShort), [{ name: 'Renda', color: '#7A5C99', values: vs }], 'line', { name: 'Média', color: '#B08A5E', values: ms.map(() => inc.avg) })}
-    <p class="muted small">Dica: planejem as contas fixas pelo mês mais fraco. O que entrar acima disso vai para a reserva ou para a obra.</p>
+    <p class="muted small">Dica: planejem as contas fixas pelo mês mais fraco. O que entrar acima disso vai para a reserva.</p>
   </section>`; })()}
 
   <section class="card">
     <div class="card-h"><h3>Ano ${year}: entrou x saiu</h3>${chartToggle('ano', [['bar', 'Colunas'], ['line', 'Linhas']], pAno)}</div>
     ${timeChart(labels, [{ name: 'Renda', color: '#7A5C99', values: ys.map(s => s.renda) }, { name: 'Despesas', color: '#B5657D', values: ys.map(s => s.despesas) }], pAno, { name: 'Saldo acumulado', color: '#B08A5E', values: ys.map(s => s.acumulado) })}
   </section>
-
-  ${model.obra && model.etapas.length ? (() => { const os = obraStats(model.etapas, model.obraBuys); const t = model.obra.terreno; return `<section class="card casa-sum" data-go="casa">
-    <div class="card-h"><h3>🏡 Nossa casa</h3><span class="muted small">ver detalhes ›</span></div>
-    <div class="kpis two"><div class="kpi"><small>🏗️ Obra</small><b>${os.pct}% pronta</b><em>${brl(os.spent)} gastos</em></div>
-    <div class="kpi"><small>📍 Terreno</small><b>${t?.valor ? brl(t.valor) : '—'}</b><em>${t?.parcelas ? `${t.parcelas} parcelas de ${brl(t.valorParcela)}` : t?.valor ? 'à vista' : 'cadastre em Casa'}</em></div></div>
-    <div class="prog"><i style="width:${os.pct}%"></i></div></section>`; })() : ''}
 
   ${wishAll.length ? `<section class="card">
     <div class="card-h"><h3>🛋️ Compras da casa</h3><span class="muted small">${wishAll.filter(w => w.done).length} de ${wishAll.length} itens</span></div>
@@ -634,7 +612,7 @@ function tabInicio(root) {
   $$('[data-pay]', root).forEach(b => b.addEventListener('click', act(b, async () => { const l = S.items.get(b.dataset.pay); await save({ ...l, vals: { ...l.vals, [m]: { ...l.vals[m], p: true } } }, `marcou ${l.name} como pago ✅`); }, 'Pago! ✅ Para desfazer, abra Contas.')));
   $('#allb', root)?.addEventListener('click', () => { S.allBills = !all; const y = scrollY; viewMain(); scrollTo(0, y); });
   $('#nextstep', root)?.addEventListener('change', act(null, () => save({ ...step, done: true }, `concluiu "${step.text}"`), 'Feito! ✅'));
-  $$('[data-to]', root).forEach(b => b.addEventListener('click', () => { const [t, s] = b.dataset.to.split(':'); S.month = m; S.tab = t; if (t === 'plano') S.planSeg = s; else { S.casaSeg = s; LS.set('casaSeg', s); } viewMain(); scrollTo(0, 0); }));
+  $$('[data-to]', root).forEach(b => b.addEventListener('click', () => { const [t, s] = b.dataset.to.split(':'); S.month = m; S.tab = t; if (t === 'plano') S.planSeg = s; viewMain(); scrollTo(0, 0); }));
   $('#goav', root)?.addEventListener('click', () => { S.tab = 'ajustes'; viewMain(); scrollTo(0, 0); });
   $('#more', root).addEventListener('click', () => { S.month = m; S.tab = 'analise'; viewMain(); scrollTo(0, 0); });
 }
@@ -871,7 +849,7 @@ function tabPlano(root) {
     if (!model.plano) await savePlano({});
     await save({ type: 'line', group: g.id, name, ...(card ? {} : { total: v }), order: model.linesOf(g.id).length, vals: spread(v, n, m) }, `adicionou ${name} ao plano: ${brl(v)}`);
   }, 'Adicionado! O plano foi recalculado.'));
-  $('#f-meta', root)?.addEventListener('submit', act($('#f-meta button', root), async () => { const f = $('#f-meta', root), v = money(f.v.value); if (!v) return false; await savePlano({ meta: v, mes: f.mes.value || null }, `definiu a meta do cofrinho: ${brl(v)}`); }, 'Meta salva!'));
+  $('#f-meta', root)?.addEventListener('submit', act($('#f-meta button', root), async () => { const f = $('#f-meta', root), v = money(f.v.value); if (!v) return false; await savePlano({ meta: v, metaOk: true, mes: f.mes.value || null }, `definiu a meta do cofrinho: ${brl(v)}`); }, 'Meta salva!'));
   $('#mk-sav', root)?.addEventListener('click', act($('#mk-sav', root), async () => { const g = await ensureGroup('cofrinho'), s = model.settings; await saveMany([s.p1, s.p2].map((n, i) => ({ type: 'line', group: g.id, name: n, order: i, vals: {} })), 'criou o cofrinho'); }));
   $('#f-use', root)?.addEventListener('submit', act($('#f-use button', root), async () => { const f = $('#f-use', root), v = money(f.t.value); if (!v) return false; if (v > sv.now + 0.009) { toast(`O cofrinho tem ${brl(sv.now)}.`); return false; } await save({ type: 'saque', v, desc: f.n.value.trim() }, `tirou ${brl(v)} do cofrinho para ${f.n.value.trim()}`); }));
   on('[data-usedel]', 'click', b => act(null, async () => { if (!confirm('Excluir esta retirada? O valor volta para o cofrinho.')) return false; await removeMany([b.dataset.usedel]); }));
@@ -1351,22 +1329,8 @@ function tabCardDetail(root, c) {
   if (S.prefill) { const t = S.prefill; S.prefill = null; $('#f-smart', root).t.value = t; understand(t); }
 }
 
-/* ---------- CASA: OBRA, TERRENO E ENXOVAL ---------- */
-const PAY_OPTS = () => [...PAYS.filter(p => p.k !== 'cartao').map(p => [p.k, `${p.i} ${p.n}`]), ...model.cards.map(c => ['card:' + c.id, `💳 ${c.name}`])];
-const payValue = (b) => (b.card ? 'card:' + b.card : (b.pay || 'pix'));
-const payLabelOf = (b) => payLabel(b, b.card ? S.items.get(b.card)?.name : null);
+/* ---------- COMPRAS: LINHAS AFETADAS ---------- */
 
-// Cria grupo "Terreno e obra" com as linhas automáticas e as etapas padrão
-function obraSetupItems() {
-  const out = [];
-  let g = model.groups.find(x => x.key === 'obra');
-  if (!g) { g = { id: crypto.randomUUID(), type: 'group', key: 'obra', name: 'Terreno e obra', kind: 'despesa', color: '#5B3F78', order: model.groups.length }; out.push(g); }
-  if (!model.sysLine('obra')) out.push({ id: crypto.randomUUID(), type: 'line', group: g.id, sys: 'obra', name: 'Obra (PIX, dinheiro, boleto…)', order: 0, vals: {} });
-  if (!model.sysLine('terreno')) out.push({ id: crypto.randomUUID(), type: 'line', group: g.id, sys: 'terreno', name: 'Parcela do terreno', order: 1, vals: {} });
-  if (!model.etapas.length) ETAPAS.forEach(([name], i) => out.push({ id: crypto.randomUUID(), type: 'etapa', name, order: i, pct: 0, budget: null }));
-  if (!model.obra) out.push({ id: crypto.randomUUID(), type: 'obra', started: true, terreno: null });
-  return out;
-}
 // Recalcula a linha que recebe um gasto: o cartão (se pago no cartão) ou a linha "Obra" do orçamento
 // changes: compras novas (sinal +1) ou removidas (sinal -1). Aceita também uma lista simples de compras (= +1).
 function affectedLines(buys, allBuys, sign = 1) {
@@ -1381,274 +1345,6 @@ function affectedLines(buys, allBuys, sign = 1) {
   });
   if (ch.some(x => !x.b.card && x.b.obra)) { const l = model.sysLine('obra'); if (l) out.push(lineWithSums(l, months, allBuys.filter(b => b.obra && !b.card))); }
   return out;
-}
-
-function tabCasa(root) {
-  const seg = S.casaSeg || 'obra';
-  root.innerHTML = `<div class="segtabs">${[['obra', '🏗️ Obra'], ['terreno', '📍 Terreno'], ['enxoval', '🛋️ Enxoval']].map(([k, l]) => `<button data-seg="${k}" class="${seg === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="casa"></div>`;
-  $$('[data-seg]', root).forEach(b => b.addEventListener('click', () => { S.casaSeg = b.dataset.seg; LS.set('casaSeg', S.casaSeg); viewMain(); }));
-  const box = $('#casa', root);
-  if (seg === 'terreno') return viewTerreno(box);
-  if (seg === 'enxoval') return tabCasamento(box);
-  return viewObra(box);
-}
-
-function viewObra(root) {
-  if (!model.obra || !model.etapas.length) {
-    root.innerHTML = `<section class="card center">
-      <div class="lockicon">🏗️</div><h2>Acompanhar a obra</h2>
-      <p class="muted">Vou criar as etapas comuns de uma obra (projeto, fundação, alvenaria, telhado, elétrica, hidráulica, pisos, pintura…). Depois vocês podem renomear, apagar ou criar outras.</p>
-      <button class="btn" id="start">Começar</button></section>`;
-    $('#start', root).addEventListener('click', async (ev) => { busy(ev.target, true); try { await saveMany(obraSetupItems(), 'começou o acompanhamento da obra'); viewMain(); } catch (e) { toast(errMsg(e)); busy(ev.target, false); } });
-    return;
-  }
-  const etapas = model.etapas, buys = model.obraBuys, st = obraStats(etapas, buys);
-  const finPct = st.bUsed;
-  const projected = st.pct >= 10 && st.spent ? r2(st.spent / (st.pct / 100)) : null;
-  const curEtapa = etapas.find(e => e.pct > 0 && e.pct < 100) || etapas.find(e => !e.pct);
-  const doing = etapas.find(e => e.pct > 0 && e.pct < 100) || null;
-  const recent = [...buys].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b._at || 0) - (a._at || 0));
-  const kindData = OBRA_KINDS.map(k => ({ label: `${k.i} ${k.n}`, value: r2(buys.filter(b => (b.okind || 'material') === k.k).reduce((s, b) => s + b.total, 0)), color: k.c })).filter(x => x.value);
-  const payMap = {}; buys.forEach(b => { const l = payLabelOf({ ...b, n: 1 }).replace(' · à vista', ''); payMap[l] = r2((payMap[l] || 0) + b.total); });
-  const payColors = ['#7A5C99', '#B08A5E', '#6C86A8', '#9C86B5', '#B5657D', '#CF9AAB', '#8F8799'];
-  const payData = Object.entries(payMap).sort((a, b) => b[1] - a[1]).map(([l, v], i) => ({ label: l, value: v, color: payColors[i % payColors.length] }));
-  const etData = etapas.map((e, i) => ({ label: e.name, value: st.spentBy[e.id] || 0, color: '#B08A5E', max: Number(e.budget) || 0 })).filter(x => x.value);
-  const months = Array.from({ length: 9 }, (_, i) => shiftMonth(nowMonth(), i - 5));
-  const flow = months.map(m => r2(buys.reduce((s, b) => s + parcelIn(b, m), 0)));
-  let acc = r2(buys.filter(b => b.first < months[0]).reduce((s, b) => s + monthsOf(b).filter(x => x < months[0]).reduce((t, x) => t + parcelIn(b, x), 0), 0));
-  const accLine = flow.map(v => (acc = r2(acc + v)));
-
-  root.innerHTML = `
-  <section class="hero obra">
-    <small>Evolução da obra</small>
-    <div class="hero-v">${st.pct}% concluída</div>
-    <div class="prog light"><i style="width:${st.pct}%"></i></div>
-    <div class="hero-split"><span>Gasto <b>${brl(st.spent)}</b></span>${st.budget ? `<span>Orçado <b>${brl(st.budget)}</b>${st.nBudget < etapas.length ? ` (${st.nBudget} etapa${st.nBudget > 1 ? 's' : ''})` : ''} · ${finPct}% usado</span>` : '<span>Coloque o orçado das etapas para comparar</span>'}</div>
-    ${curEtapa ? `<div class="hero-sub">🔨 Agora: <b>${esc(curEtapa.name)}</b> (${curEtapa.pct || 0}%)</div>` : ''}
-  </section>
-  ${finPct != null && finPct > st.bPct + 10 ? `<p class="alert warn">⚠️ O dinheiro está andando mais rápido que a obra: nas etapas orçadas, ${finPct}% do valor já foi gasto e o avanço é de ${st.bPct}%.</p>` : ''}
-  ${projected ? `<p class="alert info">🔮 No ritmo atual, a obra deve custar <b>~${brl(projected)}</b> no total${st.budget ? ` (orçado: ${brl(st.budget)})` : ''}.</p>` : ''}
-
-  <section class="card">
-    <h3>✍️ Registrar compra da obra</h3>
-    <p class="muted small">Escreva do seu jeito. Ex.: <i>hoje 30 sacos de cimento 1.150 no pix</i> · <i>pedreiro 2.000 dinheiro</i> · <i>porcelanato 4.800 no itau em 6x</i></p>
-    <form id="f-obra"><textarea name="t" rows="2" placeholder="cimento 1150 pix, areia 600 pix"></textarea>
-      <div class="row wrap"><button class="btn small">✨ Entender</button><button type="button" class="btn small ghost" id="oblank">+ Adicionar um por um</button></div></form>
-    <div id="oprev"></div>
-  </section>
-
-  <div class="card-h etapas-h"><h3>Etapas</h3><button class="btn small ${S.edit ? '' : 'ghost'}" id="oedit">${S.edit ? '✓ Concluir' : 'Editar etapas'}</button></div>
-  ${etapas.map(e => {
-    const sp = st.spentBy[e.id] || 0, bud = Number(e.budget) || 0, p = Number(e.pct) || 0;
-    const eb = recent.filter(b => b.etapa === e.id);
-    return `<section class="etapa ${p >= 100 ? 'done' : p > 0 ? 'doing' : ''}" data-act-id="${esc(e.id)}">
-      <div class="et-h">
-        ${S.edit ? `<input class="lname" data-ename="${esc(e.id)}" value="${esc(e.name)}" maxlength="50">` : `<b>${esc(e.name)}</b>`}
-        <span class="chip-st">${p >= 100 ? '✅ Concluída' : p > 0 ? '🔨 Em andamento' : '⏳ Não iniciada'}</span>
-        ${S.edit ? `<button class="icon del" data-edel="${esc(e.id)}" aria-label="Excluir etapa">✕</button>` : ''}
-      </div>
-      <div class="et-pct"><input type="range" min="0" max="100" step="5" value="${p}" style="--v:${p}%" data-epct="${esc(e.id)}" aria-label="Progresso de ${esc(e.name)}"><b data-epl="${esc(e.id)}">${p}%</b></div>
-      <div class="et-m">
-        <span>Gasto <b>${brl(sp)}</b></span>
-        <label class="lim">Orçado <input inputmode="decimal" data-ebud="${esc(e.id)}" value="${bud ? num(bud) : ''}" placeholder="R$"></label>
-      </div>
-      ${bud ? `<div class="prog small ${sp > bud ? 'warn' : ''}"><i style="width:${Math.min(100, sp / bud * 100).toFixed(1)}%"></i></div>${sp > bud ? `<small class="neg">Passou do orçado em ${brl(sp - bud)}</small>` : ''}` : ''}
-      ${eb.length ? `<details class="et-buys"><summary>${eb.length} compra${eb.length > 1 ? 's' : ''}</summary><ul class="buys">${eb.map(buyRow).join('')}</ul></details>` : ''}
-    </section>`;
-  }).join('')}
-  ${S.edit ? `<form id="f-etapa" class="card row"><input name="n" placeholder="+ nova etapa" maxlength="50" required><button class="btn small">Criar</button></form>` : ''}
-
-  ${buys.length ? `
-  <section class="card"><div class="card-h"><h3>Para onde foi o dinheiro da obra</h3>${chartToggle('obraEt', [['barras', 'Etapas'], ['tipo', 'Tipo'], ['pag', 'Pagamento']], chartPref('obraEt', 'barras'))}</div>
-    ${chartPref('obraEt', 'barras') === 'barras' ? hbars(etData) : chartPref('obraEt', 'barras') === 'tipo' ? donut(kindData, brlShortTxt(st.spent), 'na obra') : donut(payData, brlShortTxt(st.spent), 'na obra')}
-  </section>
-  <section class="card"><h3>Quanto sai do bolso por mês (com parcelas)</h3>
-    ${timeChart(months.map(mShort), [{ name: 'Pago no mês', color: '#B08A5E', values: flow }], 'bar', { name: 'Acumulado', color: '#7A5C99', values: accLine })}
-  </section>
-  <section class="card"><div class="card-h"><h3>Todas as compras</h3><span class="muted small">${buys.length} · ${brl(r2(buys.reduce((s, b) => s + b.total, 0)))}</span></div>
-    <ul class="buys">${recent.slice(0, 40).map(buyRow).join('')}</ul></section>` : ''}`;
-
-  // etapas
-  $('#oedit', root).addEventListener('click', () => { S.edit = !S.edit; viewMain(); });
-  $$('[data-epct]', root).forEach(r => {
-    r.addEventListener('input', () => { $(`[data-epl="${CSS.escape(r.dataset.epct)}"]`, root).textContent = r.value + '%'; r.style.setProperty('--v', r.value + '%'); });
-    r.addEventListener('change', async () => { const e = S.items.get(r.dataset.epct); await save({ ...e, pct: Number(r.value) }, `atualizou "${e.name}" para ${r.value}%`).catch(x => toast(errMsg(x))); r.blur(); viewMain(); });
-  });
-  $$('[data-ebud]', root).forEach(inp => inp.addEventListener('change', async () => {
-    const v = parseMoney(inp.value); if (Number.isNaN(v)) return toast('Valor inválido.');
-    const e = S.items.get(inp.dataset.ebud); await save({ ...e, budget: v || null }, `definiu o orçado de "${e.name}": ${brl(v)}`).catch(x => toast(errMsg(x))); viewMain();
-  }));
-  $$('[data-ename]', root).forEach(inp => inp.addEventListener('change', async () => { const e = S.items.get(inp.dataset.ename); if (inp.value.trim()) await save({ ...e, name: inp.value.trim() }).catch(x => toast(errMsg(x))); }));
-  $$('[data-edel]', root).forEach(b => b.addEventListener('click', async () => {
-    const e = S.items.get(b.dataset.edel); if (!confirm(`Excluir a etapa "${e.name}"? As compras dela ficam sem etapa.`)) return;
-    try { await removeMany([e.id]); const orf = model.obraBuys.filter(x => x.etapa === e.id).map(x => ({ ...x, etapa: null })); if (orf.length) await saveMany(orf); viewMain(); } catch (x) { toast(errMsg(x)); }
-  }));
-  $('#f-etapa', root)?.addEventListener('submit', async (ev) => { ev.preventDefault(); await save({ type: 'etapa', name: ev.target.n.value.trim(), order: etapas.length, pct: 0, budget: null }, `criou a etapa "${ev.target.n.value.trim()}"`).catch(x => toast(errMsg(x))); viewMain(); });
-  bindToggles(root); bindBuyDeletes(root);
-
-  // registrar compras (prévia editável)
-  let rows = [], note = '';
-  const box = $('#oprev', root);
-  const defPay = 'pix';
-  const blank = () => ({ date: isoToday(), desc: '', total: 0, n: 1, etapa: doing?.id || null, okind: 'material', pay: defPay, loja: '' });
-  const render = () => {
-    if (!rows.length) { box.innerHTML = note ? `<p class="quick-msg">${note}</p>` : ''; return; }
-    const sum = r2(rows.reduce((s, r) => s + (r.total || 0), 0));
-    box.innerHTML = `<div class="prev">${note ? `<p class="quick-msg">${note}</p>` : ''}
-      ${rows.map((r, i) => `<div class="orow" data-i="${i}">
-        <input data-f="desc" value="${esc(r.desc)}" placeholder="o que foi" maxlength="80" class="o-desc">
-        <button type="button" class="icon del o-del" data-rm="${i}" aria-label="Tirar">✕</button>
-        <input data-f="total" inputmode="decimal" value="${r.total ? num(r.total) : ''}" placeholder="R$" class="o-val">
-        <input type="date" data-f="date" value="${esc(r.date)}" class="o-date">
-        <select data-f="pay" class="o-pay" aria-label="Forma de pagamento">${PAY_OPTS().map(([v, l]) => `<option value="${v}" ${v === r.pay ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-        <label class="pn o-n"><select data-f="n">${[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].map(n => `<option value="${n}" ${n === r.n ? 'selected' : ''}>${n === 1 ? 'à vista' : n + 'x'}</option>`).join('')}${[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].includes(r.n) ? '' : `<option selected value="${r.n}">${r.n}x</option>`}</select></label>
-        <select data-f="etapa" class="o-et" aria-label="Etapa"><option value="">— sem etapa —</option>${etapas.map(e => `<option value="${esc(e.id)}" ${e.id === r.etapa ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
-        <select data-f="okind" class="o-kind" aria-label="Tipo">${OBRA_KINDS.map(k => `<option value="${k.k}" ${k.k === r.okind ? 'selected' : ''}>${k.i} ${k.n}</option>`).join('')}</select>
-        <input data-f="loja" value="${esc(r.loja)}" placeholder="loja / profissional (opcional)" maxlength="60" class="o-loja">
-        ${r.n > 1 ? `<small class="muted o-info">${rows[i].total ? `${r.n}x de ${brl(r2(r.total / r.n))}` : ''}${r.pay.startsWith('card:') ? ' nas próximas faturas' : ' nos próximos meses'}</small>` : ''}
-      </div>`).join('')}
-      <div class="row wrap prev-f"><b>Total: ${brl(sum)}</b></div>
-      <div class="row wrap"><button type="button" class="btn small" id="osave">Salvar ${rows.length} compra${rows.length > 1 ? 's' : ''}</button>
-      <button type="button" class="btn small ghost" id="oadd">+ linha</button><button type="button" class="link small" id="ocancel">cancelar</button></div></div>`;
-    $$('.orow', box).forEach(el => {
-      const i = Number(el.dataset.i);
-      $$('[data-f]', el).forEach(inp => inp.addEventListener('change', () => {
-        const f = inp.dataset.f, r = rows[i];
-        if (f === 'total') { const v = parseMoney(inp.value); r.total = Number.isNaN(v) ? 0 : v; render(); }
-        else if (f === 'n') { r.n = Number(inp.value) || 1; render(); }
-        else if (f === 'desc') { r.desc = inp.value; if (!r.touched) { r.okind = guessKind(inp.value); r.etapa = guessEtapa(inp.value, etapas, r.etapa); render(); } }
-        else { r[f] = inp.value; if (f === 'etapa' || f === 'okind') r.touched = true; if (f === 'pay') render(); }
-      }));
-    });
-    $$('[data-rm]', box).forEach(b => b.addEventListener('click', () => { rows.splice(Number(b.dataset.rm), 1); render(); }));
-    $('#oadd', box).addEventListener('click', () => { rows.push(blank()); render(); });
-    $('#ocancel', box).addEventListener('click', () => { rows = []; note = ''; render(); });
-    $('#osave', box).addEventListener('click', async (ev) => {
-      const ok = rows.filter(r => r.desc.trim() && r.total > 0);
-      if (!ok.length) return toast('Preencha o que foi e o valor.');
-      busy(ev.target, true, 'Salvando…');
-      try {
-        const nb = ok.map((r, k) => {
-          const card = r.pay.startsWith('card:') ? r.pay.slice(5) : null;
-          const dm = (r.date || isoToday()).slice(0, 7);
-          const first = card && isPaid(S.items.get(card), dm) ? shiftMonth(dm, 1) : dm; // fatura do mês já paga → próxima
-          return { id: crypto.randomUUID(), type: 'buy', obra: true, card, pay: card ? 'cartao' : r.pay, date: r.date || isoToday(), desc: r.desc.trim(), cat: 'obra', okind: r.okind, etapa: r.etapa || null, loja: r.loja.trim(), total: r2(r.total), n: r.n || 1, first, order: Date.now() + k };
-        });
-        const all = [...model.allBuys(), ...nb];
-        await saveMany([...nb, ...affectedLines(nb, all)], `registrou na obra: ${nb.map(b => `${b.desc} ${brl(b.total)} (${payLabelOf(b)})`).join(', ')}`);
-        toast(`✔ ${nb.length} compra${nb.length > 1 ? 's' : ''} da obra salva${nb.length > 1 ? 's' : ''}`); viewMain();
-      } catch (e) { toast(errMsg(e)); busy(ev.target, false); }
-    });
-  };
-  const understand = (text) => {
-    const r = parseObra(text, model.cards);
-    if (!r.items.length) { rows = []; note = 'Não consegui separar as compras. Tente: <i>cimento 1150 pix, areia 600</i>.'; return render(); }
-    const pay = r.card ? 'card:' + r.card : (r.pay && r.pay !== 'cartao' ? r.pay : defPay);
-    rows = r.items.map(it => ({ date: r.date || isoToday(), desc: it.desc, total: it.total, n: it.n, okind: guessKind(it.desc), etapa: guessEtapa(it.desc, etapas, doing?.id), pay, loja: '' }));
-    note = `Entendi <b>${rows.length} compra${rows.length > 1 ? 's' : ''}</b>${r.date ? ` no dia ${fmtD(r.date)}` : ''} · pagamento: <b>${esc(PAY_OPTS().find(p => p[0] === pay)?.[1] || '')}</b>${r.pay === 'cartao' && !r.card ? ' (qual cartão? escolha abaixo)' : ''}. Confira etapa e tipo e salve.`;
-    render();
-  };
-  $('#f-obra', root).addEventListener('submit', (ev) => { ev.preventDefault(); const t = ev.target.t.value.trim(); if (t) understand(t); });
-  $('#oblank', root).addEventListener('click', () => { rows.push(blank()); note = ''; render(); });
-}
-
-function buyRow(b) {
-  const k = kindOf(b.okind), et = b.etapa ? S.items.get(b.etapa)?.name : '';
-  return `<li data-act-id="${esc(b.id)}">
-    <span class="bcat" style="background:${k.c}22">${k.i}</span>
-    <div class="b-m"><b>${esc(b.desc)}</b>
-      <small class="muted">${fmtD(b.date)} · ${esc(payLabelOf(b))}${et ? ` · ${esc(et)}` : ''}${b.loja ? ` · ${esc(b.loja)}` : ''}</small></div>
-    <span class="val">${brl(b.total)}</span>
-    <button class="icon del" data-obdel="${esc(b.id)}" aria-label="Excluir compra">✕</button>
-  </li>`;
-}
-function bindBuyDeletes(root) {
-  $$('[data-obdel]', root).forEach(btn => btn.addEventListener('click', async () => {
-    const b = S.items.get(btn.dataset.obdel);
-    if (!confirm(`Excluir "${b.desc}" (${brl(b.total)})${(b.n || 1) > 1 ? ' e todas as parcelas' : ''}?`)) return;
-    try { await removeMany([b.id]); await saveMany(affectedLines([b], model.allBuys(), -1), `removeu "${b.desc}" da obra`); viewMain(); } catch (e) { toast(errMsg(e)); }
-  }));
-}
-const brlShortTxt = (v) => brl(v).replace(/,\d\d$/, '');
-
-function viewTerreno(root) {
-  const o = model.obra || {}, t = o.terreno || {};
-  const tl = model.sysLine('terreno');
-  const sched = terrenoParcelas(t);
-  const cm = nowMonth();
-  const pagas = sched.filter(([m]) => m < cm || isPaid(tl, m));
-  const ent = Number(t.entrada) || 0, total = Number(t.valor) || 0;
-  const pago = r2(ent + pagas.reduce((s, [, v]) => s + v, 0));
-  const devedor = r2(Math.max(0, sched.reduce((s, [, v]) => s + v, 0) + ent - pago));
-  const thisM = sched.find(([m]) => m === cm);
-  const last = sched[sched.length - 1]?.[0];
-  const obraSpent = obraStats(model.etapas, model.obraBuys).spent;
-  const entBuy = t.entradaId ? S.items.get(t.entradaId) : null;
-
-  root.innerHTML = `
-  ${total ? `<section class="hero terreno">
-    <small>${esc(t.nome || 'Nosso terreno')}</small>
-    <div class="hero-v">${brl(pago)} pagos</div>
-    <div class="hero-sub">de ${brl(total)}${sched.length ? ` · ${pagas.length} de ${sched.length} parcelas` : ''}</div>
-    <div class="prog light"><i style="width:${total ? Math.min(100, pago / total * 100).toFixed(1) : 0}%"></i></div>
-    <div class="hero-split"><span>Falta <b>${brl(devedor)}</b></span>${last ? `<span>Quita em <b>${mLabel(last).toLowerCase()}</b></span>` : ''}</div>
-  </section>
-  ${thisM ? `<section class="card row between"><div><b>Parcela de ${mShort(cm)}</b><br><span class="muted small">${brl(thisM[1])}${t.dia ? ` · vence dia ${t.dia}` : ''}</span></div>
-    <label class="paid"><input type="checkbox" data-tpaid="1" ${isPaid(tl, cm) ? 'checked' : ''}><span>paga</span></label></section>` : ''}
-  <section class="card"><h3>💰 Total investido na casa</h3>
-    <div class="kpis two"><div class="kpi"><small>📍 Terreno (pago)</small><b>${brl(pago)}</b></div><div class="kpi"><small>🏗️ Obra (gasto)</small><b>${brl(obraSpent)}</b></div></div>
-    <p class="big">${brl(r2(pago + obraSpent))}</p></section>` : ''}
-  <section class="card">
-    <h3>${total ? 'Dados do terreno' : '📍 Cadastrar o terreno'}</h3>
-    <form id="f-ter" class="grid">
-      <label class="full">Nome / local<input name="nome" maxlength="60" value="${esc(t.nome || '')}" placeholder="ex.: Lote 12 — Jardim das Flores"></label>
-      <label>Valor total (R$)<input name="valor" inputmode="decimal" value="${t.valor ? num(t.valor) : ''}" required></label>
-      <label>Entrada (R$)<input name="entrada" inputmode="decimal" value="${t.entrada ? num(t.entrada) : ''}" placeholder="0,00"></label>
-      <label>Data da entrada<input name="entData" type="date" value="${esc(t.entData || isoToday())}"></label>
-      <label>Entrada paga com<select name="entPay">${PAY_OPTS().map(([v, l]) => `<option value="${v}" ${v === (t.entPay || 'pix') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label>Nº de parcelas<input name="parcelas" type="number" min="0" max="480" value="${esc(t.parcelas || '')}" placeholder="0 = à vista"></label>
-      <label>Valor da parcela (R$)<input name="valorParcela" inputmode="decimal" value="${t.valorParcela ? num(t.valorParcela) : ''}"></label>
-      <label>1ª parcela em<input name="inicio" type="month" value="${esc(t.inicio || shiftMonth(cm, 1))}"></label>
-      <label>Vence todo dia<input name="dia" type="number" min="1" max="31" value="${esc(t.dia || '')}"></label>
-      <label class="full">Observações (correção, contrato…)<input name="obs" maxlength="120" value="${esc(t.obs || '')}"></label>
-      <button class="btn small full">Salvar terreno</button>
-    </form>
-    <p class="muted small">As parcelas entram sozinhas no Orçamento (categoria "Terreno e obra"), e o app avisa quando estiverem para vencer. Escritura, ITBI e taxas podem ser lançadas como compras da obra (tipo "Projeto e taxas").</p>
-  </section>`;
-  $('[data-tpaid]', root)?.addEventListener('change', async (ev) => { try { await setVal(tl.id, cm, { p: ev.target.checked }); viewMain(); } catch (e) { toast(errMsg(e)); } });
-  $('#f-ter', root).addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const f = ev.target, b = $('button', f);
-    const valor = parseMoney(f.valor.value), entrada = parseMoney(f.entrada.value), vp = parseMoney(f.valorParcela.value), np = Number(f.parcelas.value) || 0;
-    if ([valor, entrada, vp].some(Number.isNaN) || !(valor > 0)) return toast('Confira os valores.');
-    if (np && !(vp > 0)) return toast('Informe o valor da parcela.');
-    busy(b, true, 'Salvando…');
-    try {
-      const setup = obraSetupItems(); if (setup.length) await saveMany(setup);
-      const nt = { nome: f.nome.value.trim(), valor, entrada, entData: f.entData.value, entPay: f.entPay.value, parcelas: np, valorParcela: vp, inicio: f.inicio.value, dia: Number(f.dia.value) || null, obs: f.obs.value.trim(), entradaId: t.entradaId || null };
-      const out = [];
-      // entrada vira um gasto (entra no orçamento do mês ou na fatura do cartão)
-      const oldEnt = nt.entradaId ? S.items.get(nt.entradaId) : null;
-      let entB = null;
-      if (entrada > 0) {
-        const card = nt.entPay.startsWith('card:') ? nt.entPay.slice(5) : null;
-        entB = { id: nt.entradaId || crypto.randomUUID(), type: 'buy', obra: true, okind: 'terreno', cat: 'obra', etapa: null, desc: 'Entrada do terreno', loja: nt.nome, card, pay: card ? 'cartao' : nt.entPay, date: nt.entData || isoToday(), total: entrada, n: 1, first: (nt.entData || isoToday()).slice(0, 7) };
-        nt.entradaId = entB.id; out.push(entB);
-      } else if (oldEnt) { await removeMany([oldEnt.id]); nt.entradaId = null; }
-      const allBuys = [...model.allBuys().filter(x => x.id !== oldEnt?.id), ...(entB ? [entB] : [])];
-      const touched = [...(oldEnt ? [{ b: oldEnt, sign: -1 }] : []), ...(entB ? [{ b: entB, sign: 1 }] : [])];
-      out.push(...affectedLines(touched, allBuys));
-      // parcelas → linha "Parcela do terreno"
-      const line = model.sysLine('terreno');
-      const vals = { ...(line.vals || {}) };
-      Object.keys(vals).forEach(m => { if (vals[m].auto) { const { v, auto, ...rest } = vals[m]; if (rest.p) vals[m] = rest; else delete vals[m]; } });
-      terrenoParcelas(nt).forEach(([m, v]) => { vals[m] = { ...(vals[m] || {}), v, auto: true }; });
-      out.push({ ...line, vals });
-      out.push({ ...model.obra, terreno: nt });
-      await saveMany(out, `atualizou os dados do terreno (${brl(valor)})`);
-      toast('Terreno salvo!'); viewMain();
-    } catch (e) { toast(errMsg(e)); busy(b, false); }
-  });
 }
 
 /* ---------- ENXOVAL (antiga aba Casamento) ---------- */
@@ -1799,7 +1495,7 @@ async function tabAjustes(root) {
   </section>
   <section class="card">
     <h3>Backup criptografado</h3>
-    <p class="muted small">Uma cópia de tudo (orçamento, cartões, gastos, obra, terreno, listas), protegida por uma senha de backup. Guardem o arquivo no Google Drive ou no e-mail, uma vez por mês. Se algo acontecer com o servidor, dá para restaurar tudo.</p>
+    <p class="muted small">Uma cópia de tudo (orçamento, cartões, gastos, listas), protegida por uma senha de backup. Guardem o arquivo no Google Drive ou no e-mail, uma vez por mês. Se algo acontecer com o servidor, dá para restaurar tudo.</p>
     <form id="f-bkp" class="grid">
       <label class="full">Senha do backup (mín. 8)<input name="pw" type="password" minlength="8" autocomplete="new-password" required></label>
       <button class="btn small full">Baixar backup</button>

@@ -94,12 +94,14 @@ export function payOff(card, m) {
 }
 
 /* ---------- cofrinho ---------- */
+// Meta do casal: vale até alguém salvar outra em Plano › Guardar
+export const META = 5000;
 export function savings(model, plano, nowM) {
   const ls = model.savers;
   const put = r2(ls.reduce((s, l) => s + Object.values(l.vals || {}).reduce((t, x) => t + (x?.p ? Number(x.v) || 0 : 0), 0), 0));
   const planned = r2(ls.reduce((s, l) => s + Object.values(l.vals || {}).reduce((t, x) => t + (x && !x.p ? Number(x.v) || 0 : 0), 0), 0));
   const used = r2(model.uses.reduce((s, u) => s + (Number(u.v) || 0), 0));
-  const meta = Number(plano?.meta) || 0, falta = r2(Math.max(0, meta - put));
+  const meta = (plano?.metaOk && Number(plano.meta)) || META, falta = r2(Math.max(0, meta - put));
   const months = plano?.mes ? Math.max(1, monthDiff(nowM, plano.mes) + 1) : 0;
   return { put, planned, used, now: r2(put - used), meta, falta, months, perMonth: months ? r2(falta / months) : 0, frac: meta ? put / meta : 0 };
 }
