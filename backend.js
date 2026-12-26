@@ -56,6 +56,13 @@ async function supabaseBackend(cfg) {
       return { members: m.length, invitePending: !!h?.invite_wrap };
     },
 
+    // avisos no celular
+    async pushSave(row) { chk(await sb.from('push_subs').upsert({ ...row, user_id: uid })); },
+    async pushResumo(hid, dados) { chk(await sb.from('push_resumo').upsert({ household_id: hid, dados, updated_at: new Date().toISOString() })); },
+    pushApi: { url: cfg.SUPABASE_URL + '/functions/v1/avisos', key: cfg.SUPABASE_ANON_KEY },
+    async pushDel(endpoint) { chk(await sb.from('push_subs').delete().eq('endpoint', endpoint)); },
+    async pushCall(body) { return chk(await sb.functions.invoke('avisos', { body })); },
+
     async listItems(hid) { return chk(await sb.from('items').select('id,iv,data,updated_at').eq('household_id', hid)); },
     async upsertItems(hid, list) {
       const now = new Date().toISOString();

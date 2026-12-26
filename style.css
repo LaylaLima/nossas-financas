@@ -544,3 +544,6 @@ body,input,.hero-v,.kpi b,.big,.d-c,.g-t,.monthbar b,.lim-top b,.money{font-vari
 .legend-list li{border:0}
 .toast{color:var(--on-pri)}
 input:focus,select:focus,textarea:focus{outline-color:var(--gold)}
+.av-ex span{white-space:pre-line}
+.av-ex{display:flex;flex-direction:column;gap:2px;margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--champ-2);font-size:14px}
+#avisos .paid{display:flex;margin:8px 0}

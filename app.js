@@ -299,7 +299,7 @@ function viewUnlock() {
 }
 
 function lock() { $('#sheet')?.remove(); stopSync(); S.dk = null; S.dkRaw = null; S.items.clear(); route(); }
-async function logout() { stopSync(); S.dk = null; S.dkRaw = null; S.items.clear(); S.pw = null; await S.be.signOut(); route(); }
+async function logout() { stopSync(); await avOff(); S.dk = null; S.dkRaw = null; S.items.clear(); S.pw = null; await S.be.signOut(); route(); }
 
 /* ================= tempo real ================= */
 const nameOf = (uid) => (uid === S.user?.id ? 'Você' : model.settings.people[uid] || 'Seu par');
@@ -379,7 +379,7 @@ function viewMain() {
   $$('[data-ct]').forEach(b => b.addEventListener('click', () => go(b.dataset.ct)));
   $('#home')?.addEventListener('click', () => go('painel'));
   ({ painel: tabInicio, analise: tabPainel, plano: tabPlano, orcamento: tabOrcamento, cartoes: tabCartoes, casa: tabCasa, ajustes: tabAjustes }[S.tab] || tabInicio)($('#tab'));
-  applyFlash(app); paintPresence();
+  applyFlash(app); paintPresence(); avSync();
 }
 $('#setBtn')?.addEventListener('click', () => { if (!S.dk) return toast('Entre no cofre primeiro.'); S.tab = 'ajustes'; viewMain(); scrollTo(0, 0); });
 
@@ -629,11 +629,13 @@ function tabInicio(root) {
     <button data-to="casa:enxoval" class="wide"><span>Enxoval</span><b>${wd} de ${wishes.length} itens</b><div class="prog small"><i style="width:${wishes.length ? (wd / wishes.length * 100).toFixed(0) : 0}%"></i></div></button>
   </div>
   ${over.length ? `<p class="muted small center">💳 ${over.map(c => esc(c.name)).join(' e ')} ${over.length > 1 ? 'passaram' : 'passou'} do limite. Não usem até quitar.</p>` : ''}
+  ${pushOk() && LS.get('avOn') !== '1' ? '<button class="btn ghost full" id="goav">🔔 Ativar bom-dia e avisos</button>' : ''}
   <button class="btn ghost full" id="more">📊 Ver gráficos e análises</button>`;
   $$('[data-pay]', root).forEach(b => b.addEventListener('click', act(b, async () => { const l = S.items.get(b.dataset.pay); await save({ ...l, vals: { ...l.vals, [m]: { ...l.vals[m], p: true } } }, `marcou ${l.name} como pago ✅`); }, 'Pago! ✅ Para desfazer, abra Contas.')));
   $('#allb', root)?.addEventListener('click', () => { S.allBills = !all; const y = scrollY; viewMain(); scrollTo(0, y); });
   $('#nextstep', root)?.addEventListener('change', act(null, () => save({ ...step, done: true }, `concluiu "${step.text}"`), 'Feito! ✅'));
   $$('[data-to]', root).forEach(b => b.addEventListener('click', () => { const [t, s] = b.dataset.to.split(':'); S.month = m; S.tab = t; if (t === 'plano') S.planSeg = s; else { S.casaSeg = s; LS.set('casaSeg', s); } viewMain(); scrollTo(0, 0); }));
+  $('#goav', root)?.addEventListener('click', () => { S.tab = 'ajustes'; viewMain(); scrollTo(0, 0); });
   $('#more', root).addEventListener('click', () => { S.month = m; S.tab = 'analise'; viewMain(); scrollTo(0, 0); });
 }
 
@@ -1707,9 +1709,53 @@ function tabCasamento(root) {
 }
 
 /* ---------- AJUSTES ---------- */
+/* ---------- AVISOS NO CELULAR ---------- */
+const AV = self.AVISOS;
+const pushOk = () => !!(AV && S.be?.remote && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+const pushSub = async () => (pushOk() ? (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) || null : null);
+const avPrefs = () => ({ manha: LS.get('avManha') !== '0', sexta: LS.get('avSexta') !== '0', valores: LS.get('avValores') !== '0' });
+const keyBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+// resumo para escrever o aviso com o app fechado: um igual para os dois no servidor e uma cópia aqui, para quando não houver internet
+function avSummary() {
+  const P = model.plano;
+  const o = { at: Date.now(), nome: me(), valores: avPrefs().valores, api: S.be.pushApi, vence: dueList(model, new Date(), 45).map(d => ({ nome: d.c.name, dia: `${d.date.getFullYear()}-${pad(d.date.getMonth() + 1)}-${pad(d.date.getDate())}`, v: d.v })) };
+  o.cartoes = Object.fromEntries([0, 1, 2].map(k => shiftMonth(nowMonth(), k)).map(m => [m, model.cards.filter(c => val(c, m)).sort((a, b) => (Number(a.due) || 99) - (Number(b.due) || 99)).map(c => ({ nome: c.name, v: val(c, m), dia: Number(c.due) || null, pago: isPaid(c, m) }))]));
+  o.falta = planTotals(model, P?.inicio || nowMonth()).rest; o.guardado = savings(model, P, nowMonth()).now;
+  return o;
+}
+async function avStore() { const o = avSummary(), { nome, valores, api, ...dados } = o; await AV.store(o); await S.be.pushResumo(S.hid, dados); }
+let avTimer;
+function avSync() { if (LS.get('avOn') !== '1' || !AV) return; clearTimeout(avTimer); avTimer = setTimeout(() => { if (S.dk) avStore().catch(() => {}); }, 1500); }
+async function avOff() { LS.set('avOn', '0'); clearTimeout(avTimer); const s = await pushSub().catch(() => null); if (s) { await S.be.pushDel(s.endpoint).catch(() => {}); await s.unsubscribe().catch(() => {}); } await AV?.clear().catch(() => {}); }
+async function avOn() {
+  let key; try { key = await S.be.pushCall({ op: 'key' }); } catch { throw new Error('O envio de avisos ainda não foi ligado no Supabase.'); }
+  if (await Notification.requestPermission() !== 'granted') throw new Error('O celular bloqueou os avisos. Libere em: cadeado do navegador › Permissões › Notificações.');
+  const reg = await navigator.serviceWorker.ready;
+  const s = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key.key) });
+  const { manha, sexta } = avPrefs(); await S.be.pushSave({ endpoint: s.endpoint, manha, sexta });
+  LS.set('avOn', '1'); await avStore(); return s;
+}
+async function drawAvisos(box) {
+  if (!box) return;
+  if (!pushOk()) { box.innerHTML = '<h3>🔔 Avisos no celular</h3><p class="muted">Este navegador não aceita avisos. No Android, use o Chrome. No iPhone, adicione o app à Tela de Início e abra por lá.</p>'; return; }
+  const s = await pushSub().catch(() => null), on = !!s && LS.get('avOn') === '1', p = avPrefs(), ex = AV.compose(avSummary(), new Date(new Date().setHours(5)));
+  box.innerHTML = `<h3>🔔 Avisos no celular</h3>
+    <p class="muted small">Um bom-dia por dia, às 5h30, com uma gracinha ou um vencimento, e a lista dos cartões em aberto. Cada um ativa no próprio celular.</p>
+    <div class="av-ex"><b>${esc(ex.title)}</b><span>${esc(ex.body)}</span></div>
+    ${[['Manha', p.manha, 'Bom dia, todo dia às 5h30'], ['Sexta', p.sexta, 'Recado de sexta às 18h'], ['Valores', p.valores, 'Mostrar valores no aviso (aparecem na tela bloqueada)']].map(([k, v, t]) => `<label class="paid"><input type="checkbox" data-av="${k}" ${v ? 'checked' : ''}><span class="show">${t}</span></label>`).join('')}
+    <div class="row wrap">${on ? '<button class="btn small" id="av-test">Mandar um teste</button><button class="btn small ghost" id="av-off">Desativar aqui</button>' : '<button class="btn small" id="av-on">Ativar neste celular</button>'}</div>
+    <p class="muted small">Para montar o aviso, um resumo (cartões, faturas, quanto falta e quanto guardaram) fica no servidor e neste aparelho sem criptografia. O resto continua criptografado.</p>`;
+  $$('[data-av]', box).forEach(c => c.addEventListener('change', async () => { LS.set('av' + c.dataset.av, c.checked ? '1' : '0'); try { if (on) { const q = avPrefs(); await S.be.pushSave({ endpoint: s.endpoint, manha: q.manha, sexta: q.sexta }); await avStore(); } } catch (e) { toast(errMsg(e)); } drawAvisos(box); }));
+  const run = (id, wait, fn) => { const b = $(id, box); b?.addEventListener('click', async () => { busy(b, true, wait); try { toast(await fn(), 5000); drawAvisos(box); } catch (e) { toast(errMsg(e), 6000); busy(b, false); } }); };
+  run('#av-on', 'Ativando…', async () => { await avOn(); return 'Avisos ativados! Toque em "Mandar um teste".'; });
+  run('#av-off', 'Desativando…', async () => { await avOff(); return 'Avisos desativados neste celular.'; });
+  run('#av-test', 'Enviando…', async () => { await avStore(); await AV.store({ ...avSummary(), teste: Date.now() }); const r = await S.be.pushCall({ op: 'test', endpoint: s.endpoint }); if (!r.enviados) throw new Error('O teste não saiu. Desative, ative de novo e tente outra vez.'); return 'Teste enviado! Deve chegar em alguns segundos.'; });
+}
+
 async function tabAjustes(root) {
   const st = model.settings;
   root.innerHTML = `
+  <section class="card" id="avisos"></section>
   <section class="card">
     <h3>Aparência</h3>
     <div class="theme-opts">
@@ -1777,6 +1823,7 @@ async function tabAjustes(root) {
     <p class="muted small">Troca só a sua senha. A do seu par continua a mesma.</p>
   </section>`;
 
+  drawAvisos($('#avisos', root));
   $('#f-bkp', root).addEventListener('submit', async (ev) => {
     ev.preventDefault(); const b = $('button', ev.target); busy(b, true, 'Criptografando…');
     try {

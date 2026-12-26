@@ -6,6 +6,7 @@ App de finanças do casal, com **criptografia de ponta a ponta**: lançamentos, 
 
 ## O que o app tem
 
+- **Avisos no celular**: bom-dia às 5h30 e recado de sexta às 18h. Para ligar: rode `supabase/avisos.sql` no SQL Editor e publique `supabase/avisos-funcao.ts` como Edge Function chamada `avisos`. As frases ficam em `avisos.js`.
 - **Início**: quanto sobra ou falta, o que pagar (com botão "Paguei"), o próximo passo e as metas. Os gráficos ficam em "Ver gráficos e análises".
 - **Lançar (+)**: gastei, paguei uma conta, recebi dinheiro ou tenho uma dívida nova.
 - **Plano**: *Quitar* (cartões e outras dívidas, parcelar fatura, mudar valores), *Mês a mês* (resultado recalculado), *Guardar* (cofrinho) e *Passos* (passo a passo e nome limpo). Dá para importar um plano em `.json`. **Não suba o arquivo do plano no GitHub**: ele tem os valores de vocês.
