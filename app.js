@@ -5,7 +5,7 @@ import { brl, donut, hbars, timeChart, gauge } from './charts.js';
 import { analyze, parseQuick, incomeStats } from './insights.js';
 import { BUY_CATS, catOf, categorize, parseItems, parcelIn, parcelIdx, monthsOf, isoToday } from './buys.js';
 
-import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
+import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, ROOMS, roomOf, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
 
 /* ================= utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -867,7 +867,7 @@ function showPlan(box, plan) {
   const gOf = { cartao: () => model.cards, renda: () => model.groups.filter(g => g.kind === 'renda').flatMap(g => model.linesOf(g.id)), divida: () => model.debts, cofrinho: () => model.savers };
   const secs = [['cartao', 'Cartões'], ['renda', 'Renda prevista'], ['divida', 'Outras dívidas'], ['cofrinho', 'Cofrinho']];
   const newSteps = plan.steps.filter(p => !model.steps.some(s => norm(s.text) === norm(p.text)));
-  const newWishes = plan.wishes.filter(w => !model.allWishes().some(x => norm(x.name) === norm(w.name)));
+  const newWishes = plan.wishes.filter(w => !model.allWishes().some(x => x.novo) && !model.allWishes().some(x => norm(x.name) === norm(w.name)));
   box.innerHTML = `<form class="prev imp"><p class="alert info">Confira para onde vai cada linha. Meses que já têm valor não mudam, a não ser que você marque a opção no fim.</p>
     ${secs.map(([k, t]) => { const rs = plan.rows.map((r, i) => [r, i]).filter(([r]) => r.sec === k); if (!rs.length) return '';
       const ls = gOf[k](); return `<h4>${t}</h4>${rs.map(([r, i]) => { const hit = matchLine(r, ls), vs = Object.entries(r.vals); return `<div class="imp-r"><div><b>${esc(r.name)}</b><small class="muted">${vs.map(([m, v]) => `${mShort(m)} ${num(v)}`).join(' · ')}</small></div>
@@ -905,25 +905,6 @@ function showPlan(box, plan) {
       await saveMany(out, 'importou o plano'); S.month = focusMonth();
       toast(`Plano importado! ✅${kept ? ` ${kept} valor${kept > 1 ? 'es' : ''} que já existia${kept > 1 ? 'm' : ''} não mud${kept > 1 ? 'aram' : 'ou'}.` : ''}`, 6000); viewMain(); scrollTo(0, 0);
     } catch (e) { toast(errMsg(e), 5000); busy(b, false); }
-  });
-}
-
-/* ---------- LISTA PRONTA DE ENXOVAL ---------- */
-function bindEnxoval(root) {
-  const box = $('#enx', root);
-  $('#enx-open', root).addEventListener('click', () => {
-    if (box.innerHTML) { box.innerHTML = ''; return; }
-    const have = new Set(model.allWishes().map(w => norm(w.name)));
-    const items = ENXOVAL.map((w, i) => ({ ...w, i })).filter(w => !have.has(norm(w.name)));
-    if (!items.length) { box.innerHTML = '<p class="ok">✅ Toda a lista pronta já está aqui.</p>'; return; }
-    box.innerHTML = `<form class="prev">${[...new Set(items.map(w => w.room))].map(r => `<h4>${r}</h4>${items.filter(w => w.room === r).map(w => `<div class="enx-r"><span>${esc(w.name)}<small class="pri p${w.pri}">${PRI[w.pri]}</small></span><select data-e="${w.i}" aria-label="${esc(w.name)}"><option value="falta">falta</option><option value="tem">já temos</option><option value="nao">não quero</option></select></div>`).join('')}`).join('')}
-      <button class="btn">Adicionar à nossa lista</button></form>`;
-    const f = $('form', box), b = $('button', f);
-    f.addEventListener('submit', act(b, async () => {
-      const out = $$('[data-e]', f).filter(s => s.value !== 'nao').map((s, k) => { const w = ENXOVAL[Number(s.dataset.e)]; return { type: 'wish', list: w.list, name: w.name, pri: w.pri, note: w.room, price: null, link: '', done: s.value === 'tem', order: 500 + k }; });
-      if (!out.length) return false;
-      await saveMany(out, `adicionou ${out.length} itens ao enxoval`);
-    }, 'Enxoval atualizado!'));
   });
 }
 
@@ -1347,61 +1328,91 @@ function affectedLines(buys, allBuys, sign = 1) {
   return out;
 }
 
-/* ---------- ENXOVAL (antiga aba Casamento) ---------- */
+/* ---------- ENXOVAL ---------- */
 function tabCasamento(root) {
-  const all = WISH_LISTS.flatMap(l => model.wishes(l.key));
+  const all = model.allWishes().sort((a, b) => a.done - b.done || (a.pri || 4) - (b.pri || 4) || a.order - b.order);
   const sum = (a) => r2(a.reduce((s, w) => s + (Number(w.price) || 0), 0));
-  const T = sum(all), D = sum(all.filter(w => w.done));
+  const done = all.filter(w => w.done), open = all.filter(w => !w.done), fresh = all.some(w => w.novo);
+  const st = S.wSt || 'falta', room = S.wRoom || '';
+  const inRoom = (a, r) => (r ? a.filter(w => roomOf(w) === r) : a);
+  const shown = inRoom(st === 'falta' ? all.filter(w => !w.done) : st === 'ess' ? open.filter(w => w.pri === 1) : st === 'temos' ? done : all, room);
+  const chip = (k, v, on, label) => `<button class="chip${on ? ' on' : ''}" data-${k}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
   root.innerHTML = `
   <section class="hero wed">
-    <small>Compras da casa</small>
-    <div class="hero-v">${brl(T - D)}</div>
-    <div class="hero-sub">ainda faltam · ${all.filter(w => w.done).length} de ${all.length} itens resolvidos</div>
-    <div class="prog light"><i style="width:${T ? (D / T * 100).toFixed(1) : 0}%"></i></div>
+    <small>Nosso enxoval</small>
+    <div class="hero-v">${open.length ? `Faltam ${open.length} ${open.length === 1 ? 'item' : 'itens'}` : all.length ? 'Tudo pronto!' : 'Lista vazia'}</div>
+    <div class="hero-sub">${done.length} de ${all.length} já temos · gastamos ${brl(sum(done))}${sum(open) ? ` · previsto para o resto: ${brl(sum(open))}` : ''}</div>
+    <div class="prog light"><i style="width:${all.length ? (done.length / all.length * 100).toFixed(1) : 0}%"></i></div>
   </section>
-  <section class="card">
-    <div class="card-h"><h3>Lista pronta de enxoval</h3></div>
-    <p class="muted small">Escolha o que falta e o que vocês já têm. O que já está na lista não é repetido.</p>
-    <button class="btn small ghost" id="enx-open">🧺 Abrir a lista pronta</button>
-    <div id="enx"></div>
-  </section>
-  ${WISH_LISTS.map(L => {
-    const ws = model.wishes(L.key), t = sum(ws), d = sum(ws.filter(w => w.done));
+  ${fresh ? '' : `<section class="card">
+    <div class="card-h"><h3>Lista nova, do zero</h3></div>
+    <p class="muted small">O mínimo para a casa funcionar, separado por cômodo e com o que vocês já têm marcado.${all.length ? ` Os ${all.length} itens de hoje saem da lista.` : ''}</p>
+    <button class="btn" id="enx-new">${all.length ? 'Trocar pela lista nova' : 'Criar a lista'}</button>
+  </section>`}
+  ${all.length ? `<div class="wf" role="group" aria-label="Mostrar">${chip('wst', 'falta', st === 'falta', `Falta comprar (${inRoom(open, room).length})`)}${chip('wst', 'ess', st === 'ess', `Só o essencial (${inRoom(open, room).filter(w => w.pri === 1).length})`)}${chip('wst', 'temos', st === 'temos', `Já temos (${inRoom(done, room).length})`)}${chip('wst', 'tudo', st === 'tudo', 'Tudo')}</div>
+  <div class="wf" role="group" aria-label="Cômodo">${chip('wroom', '', !room, 'Casa toda')}${ROOMS.map(([r, i]) => chip('wroom', r, room === r, `${i} ${r}`)).join('')}</div>` : ''}
+  ${(all.length ? ROOMS : []).filter(([r]) => !room || r === room).map(([r, icon]) => {
+    const ws = shown.filter(w => roomOf(w) === r), full = inRoom(all, r);
+    if (!ws.length && !room) return '';
     return `<section class="card">
-      <div class="card-h"><h3>${esc(L.name)}</h3><span class="muted small">${t ? `${brl(d)} de ${brl(t)}` : `${ws.filter(w => w.done).length}/${ws.length}`}</span></div>
+      <div class="card-h"><h3>${icon} ${r}</h3><span class="muted small">${full.filter(w => w.done).length} de ${full.length} já temos</span></div>
+      ${ws.length ? '' : `<p class="muted small">${st === 'falta' || st === 'ess' ? 'Não falta nada aqui.' : 'Nada aqui ainda.'}</p>`}
       <ul class="wl">${ws.map(w => `<li class="${w.done ? 'done' : ''}">
-        <label class="chk"><input type="checkbox" data-wdone="${esc(w.id)}" ${w.done ? 'checked' : ''}><span></span></label>
-        <div class="wl-m"><span>${esc(w.name)}</span>${w.pri ? `<small class="pri p${w.pri}">${PRI[w.pri]}</small>` : ''}${w.note ? `<small class="muted">${esc(w.note)}</small>` : ''}</div>
+        <label class="chk"><input type="checkbox" data-wdone="${esc(w.id)}" aria-label="${esc(w.name)}: já temos" ${w.done || S.wBuy === w.id ? 'checked' : ''}><span></span></label>
+        <div class="wl-m"><span>${esc(w.name)}</span>${w.pri && !w.done ? `<small class="pri p${w.pri}">${PRI[w.pri]}</small>` : ''}${w.note && !w.done ? `<small class="muted">${esc(w.note)}</small>` : ''}</div>
         ${/^https?:\/\//i.test(w.link || '') ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer" class="wl-link" aria-label="Abrir link">🔗</a>` : ''}
-        <input class="money sm" inputmode="decimal" data-wprice="${esc(w.id)}" value="${w.price ? num(w.price) : ''}" placeholder="R$">
-        <button class="icon del" data-wdel="${esc(w.id)}" aria-label="Excluir">✕</button>
-      </li>`).join('')}</ul>
-      <form class="addwish" data-list="${L.key}">
-        <input name="n" placeholder="+ adicionar item" maxlength="80" required>
-        <input name="p" inputmode="decimal" placeholder="R$" class="sm">
-        <input name="l" type="url" placeholder="link (opcional)">
+        ${S.wBuy === w.id ? '' : `<input class="money sm" inputmode="decimal" data-wprice="${esc(w.id)}" aria-label="Preço de ${esc(w.name)}" value="${w.price ? num(w.price) : ''}" placeholder="R$">
+        <button class="icon del" data-wdel="${esc(w.id)}" aria-label="Excluir ${esc(w.name)}">✕</button>`}
+      </li>${S.wBuy === w.id ? `<li class="wbuy"><form data-wbuy="${esc(w.id)}"><label>Quanto custou? <input name="p" class="money" inputmode="decimal" value="${w.price ? num(w.price) : ''}" placeholder="R$"></label><button class="btn small">Comprei</button><button type="button" class="btn small ghost" data-wgift="${esc(w.id)}">Ganhamos</button></form></li>` : ''}`).join('')}</ul>
+      <form class="addwish" data-room="${r}">
+        <input name="n" placeholder="+ adicionar item" aria-label="Novo item em ${r}" maxlength="80" required>
+        <input name="p" inputmode="decimal" placeholder="R$" aria-label="Preço" class="sm">
+        <input name="l" type="url" placeholder="link (opcional)" aria-label="Link">
         <button class="btn small">Adicionar</button>
       </form>
     </section>`;
-  }).join('')}`;
-  bindEnxoval(root);
-  $$('[data-wdone]', root).forEach(cb => cb.addEventListener('change', async () => { const w = S.items.get(cb.dataset.wdone); await save({ ...w, done: cb.checked }, `marcou "${w.name}" como ${cb.checked ? 'comprado 🛍️' : 'não comprado'}`).catch(e => toast(errMsg(e))); viewMain(); }));
-  $$('[data-wprice]', root).forEach(inp => inp.addEventListener('change', async () => {
+  }).join('')}${all.length && !room && !shown.length ? `<p class="muted small">${st === 'falta' || st === 'ess' ? '✅ Não falta nada.' : 'Nada marcado ainda.'}</p>` : ''}`;
+  const on = (q, ev, fn) => $$(q, root).forEach(x => x.addEventListener(ev, e => fn(x, e)));
+  const put = async (o, what) => { try { await save(o, what); } catch (e) { toast(errMsg(e)); } viewMain(); };
+  on('[data-wst]', 'click', b => { S.wSt = b.dataset.wst; S.wBuy = null; viewMain(); });
+  on('[data-wroom]', 'click', b => { S.wRoom = b.dataset.wroom; S.wBuy = null; viewMain(); });
+  const nb = $('#enx-new', root);
+  if (nb) nb.addEventListener('click', act(nb, async () => {
+    const old = model.allWishes().map(w => w.id);
+    if (old.length && !confirm(`Trocar a lista?\n\nOs ${old.length} itens de hoje, com preços e links, serão apagados nos dois celulares.`)) return false;
+    await saveMany(ENXOVAL.map(w => ({ type: 'wish', novo: true, list: 'itens', room: w.room, name: w.name, pri: w.pri, note: w.note, price: null, link: '', done: w.tem, order: w.order })), 'refez a lista do enxoval');
+    await removeMany(old);
+    S.wSt = 'falta'; S.wRoom = '';
+  }, 'Lista nova pronta!'));
+  on('[data-wdone]', 'change', cb => {
+    const w = S.items.get(cb.dataset.wdone);
+    if (!cb.checked && w.done) return put({ ...w, done: false }, `voltou "${w.name}" para falta comprar`);
+    S.wBuy = cb.checked ? w.id : null; viewMain(); $('[data-wbuy] input')?.focus();
+  });
+  const bought = (w, price, what) => { S.wBuy = null; return put({ ...w, done: true, price }, what); };
+  on('[data-wbuy]', 'submit', (f, e) => {
+    e.preventDefault(); const w = S.items.get(f.dataset.wbuy), v = parseMoney(f.p.value);
+    if (Number.isNaN(v)) return toast('Valor inválido.');
+    if (!v) return toast('Coloque o preço, ou toque em Ganhamos.');
+    bought(w, v, `comprou "${w.name}" por ${brl(v)} 🛍️`);
+  });
+  on('[data-wgift]', 'click', b => { const w = S.items.get(b.dataset.wgift); bought(w, null, `ganhou "${w.name}" 🎁`); });
+  on('[data-wprice]', 'change', inp => {
     const v = parseMoney(inp.value); if (Number.isNaN(v)) return toast('Valor inválido.');
-    const w = S.items.get(inp.dataset.wprice); await save({ ...w, price: v || null }, `mudou o preço de "${w.name}" para ${brl(v)}`).catch(e => toast(errMsg(e))); viewMain();
-  }));
-  $$('[data-wdel]', root).forEach(b => b.addEventListener('click', async () => {
+    const w = S.items.get(inp.dataset.wprice); put({ ...w, price: v || null }, `mudou o preço de "${w.name}" para ${brl(v)}`);
+  });
+  on('[data-wdel]', 'click', async b => {
     const w = S.items.get(b.dataset.wdel); if (!confirm(`Excluir "${w.name}"?`)) return;
     await removeMany([w.id]).catch(e => toast(errMsg(e))); viewMain();
-  }));
-  $$('.addwish', root).forEach(f => f.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const p = parseMoney(f.p.value), link = f.l.value.trim();
+  });
+  on('.addwish', 'submit', (f, e) => {
+    e.preventDefault();
+    const p = parseMoney(f.p.value), link = f.l.value.trim(), name = f.n.value.trim();
     if (Number.isNaN(p)) return toast('Valor inválido.');
     if (link && !/^https?:\/\//i.test(link)) return toast('O link precisa começar com https://');
-    await save({ type: 'wish', list: f.dataset.list, name: f.n.value.trim(), price: p || null, link, note: '', done: false, order: model.wishes(f.dataset.list).length }, `adicionou "${f.n.value.trim()}" à lista da casa`).catch(e => toast(errMsg(e)));
-    viewMain();
-  }));
+    if (st === 'temos' || st === 'ess') S.wSt = 'falta';
+    put({ type: 'wish', novo: fresh || undefined, list: 'itens', room: f.dataset.room, name, price: p || null, link, note: '', done: false, order: 900 + all.length }, `adicionou "${name}" ao enxoval`);
+  });
 }
 
 /* ---------- AJUSTES ---------- */

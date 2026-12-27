@@ -124,22 +124,20 @@ export const DEFAULT_STEPS = [
   ['Nome limpo', 'Cancelar cada cartão quitado e guardar o protocolo'],
   ['Nome limpo', 'Não pagar a quem promete "limpar o nome" sem quitar a dívida: é golpe']
 ];
-// [cômodo, lista, item, prioridade] · 1 essencial, 2 logo depois, 3 pode esperar
-export const ENXOVAL = [
-  ['Quarto', 'itens', 'Colchão', 1], ['Quarto', 'itens', 'Base da cama', 1], ['Quarto', 'itens', 'Travesseiros (2)', 1],
-  ['Quarto', 'itens', 'Kit edredom + lençol', 1], ['Quarto', 'itens', '2º jogo de lençol', 1], ['Quarto', 'itens', 'Protetor de colchão', 2],
-  ['Quarto', 'itens', 'Cobertor ou manta', 2], ['Quarto', 'itens', 'Cabides', 2], ['Quarto', 'itens', 'Cortina', 3], ['Quarto', 'itens', 'Guarda-roupa ou arara', 2],
-  ['Banheiro', 'itens', 'Toalhas de banho (4)', 1], ['Banheiro', 'itens', 'Toalhas de rosto (2)', 2], ['Banheiro', 'itens', 'Tapete de banheiro', 2],
-  ['Banheiro', 'itens', 'Lixeira do banheiro', 1], ['Banheiro', 'itens', 'Escova sanitária', 1],
-  ['Cozinha', 'eletro', 'Geladeira', 1], ['Cozinha', 'eletro', 'Fogão', 1], ['Cozinha', 'eletro', 'Liquidificador', 2], ['Cozinha', 'eletro', 'Micro-ondas', 3],
-  ['Cozinha', 'itens', 'Botijão, mangueira e regulador', 1], ['Cozinha', 'itens', 'Jogo de panelas', 1], ['Cozinha', 'itens', 'Frigideira', 1], ['Cozinha', 'itens', 'Panela de pressão', 1],
-  ['Cozinha', 'itens', 'Pratos', 1], ['Cozinha', 'itens', 'Copos', 1], ['Cozinha', 'itens', 'Talheres', 1], ['Cozinha', 'itens', 'Facas e tábua', 1],
-  ['Cozinha', 'itens', 'Colheres e concha', 1], ['Cozinha', 'itens', 'Escorredor de louça', 1], ['Cozinha', 'itens', 'Panos de prato', 1], ['Cozinha', 'itens', 'Potes com tampa', 2],
-  ['Cozinha', 'itens', 'Assadeira', 2], ['Cozinha', 'itens', 'Cuscuzeira', 2], ['Cozinha', 'itens', 'Garrafa térmica e coador', 2], ['Cozinha', 'itens', 'Lixeira da cozinha', 1],
-  ['Limpeza e roupa', 'itens', 'Vassoura, rodo e pá', 1], ['Limpeza e roupa', 'itens', 'Balde e panos de chão', 1], ['Limpeza e roupa', 'itens', 'Varal e prendedores', 1],
-  ['Limpeza e roupa', 'itens', 'Cesto de roupa', 2], ['Limpeza e roupa', 'eletro', 'Ferro de passar', 2], ['Limpeza e roupa', 'eletro', 'Tanquinho ou máquina de lavar', 2],
-  ['Sala', 'eletro', 'Ventilador', 1], ['Sala', 'itens', 'Mesa e cadeiras', 2], ['Sala', 'eletro', 'Televisão', 3], ['Sala', 'itens', 'Sofá', 3]
-].map(([room, list, name, pri]) => ({ room, list, name, pri }));
+// Enxoval mínimo para a casa funcionar: [item, prioridade, observação] · 1 essencial, 2 logo depois, 3 pode esperar, 0 já temos
+export const ROOMS = [['Cozinha', '🍳'], ['Quarto', '🛏️'], ['Banheiro', '🚿'], ['Sala', '🛋️'], ['Casa e limpeza', '🧹']];
+const LISTA = {
+  'Cozinha': [['Geladeira', 1], ['Botijão, mangueira e regulador', 1], ['Jogo de panelas com frigideira', 1], ['Faca boa', 1], ['Escorredor de louça', 1], ['Lixeira com tampa', 1],
+    ['Panela de pressão', 2], ['Escorredor de macarrão', 2], ['Potes com tampa', 2], ['Liquidificador', 2], ['Assadeira', 2], ['Abridor de lata', 2], ['Garrafa ou jarra de água', 2], ['Espremedor de alho', 3],
+    ['Fogão', 0], ['Micro-ondas', 0], ['Cafeteira', 0], ['Sanduicheira grill', 0], ['Copos', 0], ['Pratos rasos', 0], ['Pratos fundos', 0], ['Talheres', 0], ['Utensílios de silicone', 0], ['Escumadeira', 0], ['Tábua de carne', 0], ['Tábua de frios', 0], ['Panos de prato', 0]],
+  'Quarto': [['Colchão', 1, 'Confira o peso máximo por pessoa na etiqueta'], ['Base da cama', 1, 'Do mesmo tamanho do colchão, reforçada'], ['Travesseiros (2)', 1], ['Jogos de lençol (2)', 1, 'Um na cama, outro lavando'], ['Ventilador', 1], ['Cômoda com espaço para os dois', 1], ['Cobertor ou edredom', 2], ['Cabides', 2], ['Cortina', 2]],
+  'Banheiro': [['Toalhas de banho (4)', 1], ['Lixeira com tampa', 1], ['Escova sanitária', 1], ['Tapete antiderrapante', 1], ['Toalhas de rosto (2)', 2], ['Cortina de box', 2, 'Só se a casa não tiver box'], ['Chuveiro', 2, 'Só se a casa não tiver']],
+  'Sala': [['Mesa e cadeiras', 1], ['Sofá', 2], ['Televisão', 3]],
+  'Casa e limpeza': [['Vassoura, rodo e pá', 1], ['Balde e panos de chão', 1], ['Varal e prendedores', 1], ['Produtos de limpeza e sacos de lixo', 1], ['Esponja e detergente', 1], ['Lâmpadas', 1, 'Só se a casa não tiver'], ['Extensão ou filtro de linha', 2], ['Cesto de roupa', 2], ['Ferro de passar', 2], ['Tanquinho ou máquina de lavar', 2], ['Ferramentas básicas', 3, 'Martelo, chaves de fenda e trena']]
+};
+export const ENXOVAL = Object.entries(LISTA).flatMap(([room, xs]) => xs.map(([name, pri, note = ''], k) => ({ room, name, pri: pri || null, tem: !pri, note, order: k })));
+// Cômodo de um item: o salvo nele ou, nos itens antigos, o da lista com o mesmo nome
+export const roomOf = (w) => (ROOMS.some(r => r[0] === w.room) ? w.room : ENXOVAL.find(e => norm(e.name) === norm(w.name))?.room || (w.list === 'eletro' ? 'Cozinha' : 'Casa e limpeza'));
 export const PRI = { 1: 'Essencial', 2: 'Logo depois', 3: 'Pode esperar' };
 
 /* ---------- importar um plano pronto (.json) ---------- */

@@ -541,3 +541,13 @@ input:focus,select:focus,textarea:focus{outline-color:var(--gold)}
 .av-ex span{white-space:pre-line}
 .av-ex{display:flex;flex-direction:column;gap:2px;margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--champ-2);font-size:14px}
 #avisos .paid{display:flex;margin:8px 0}
+
+/* enxoval: filtros e compra */
+.wf{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.wf .chip{min-height:40px;padding:8px 14px;font-size:14px;margin:0}
+.wf .chip.on{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600}
+.wl li.wbuy{border-top:0;padding-top:0}
+.wbuy form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.wbuy label{flex:1 1 100%;display:flex;align-items:center;gap:10px;font-weight:600}
+.wbuy input{flex:1;min-width:0}
+.wl .wl-m small.muted{-webkit-line-clamp:3}
