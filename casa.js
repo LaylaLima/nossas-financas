@@ -1,6 +1,6 @@
 // Casa: enxoval com quantidade, orçamento por cômodo e lista da mudança. Só cálculos e listas genéricas.
 import { r2 } from './data.js';
-import { ENXOVAL, ROOMS, roomOf, norm } from './plano.js';
+import { ENXOVAL, ROOMS, NOS, roomOf, norm } from './plano.js';
 
 const n0 = (v) => Math.max(0, Number(v) || 0);
 // "Toalhas de banho (4)" da lista antiga também vale como quantidade 4
@@ -18,7 +18,7 @@ export function buy(w, k, paid) {
 export const unbuy = (w) => ({ ...w, name: baseName(w), qty: qtyOf(w), have: 0, done: false, price: n0(w.price) || spentOf(w) || null, spent: 0 });
 
 export function budget(wishes, tetos = {}) {
-  const rows = ROOMS.map(([room, icon]) => { const t = totals(wishes.filter(w => roomOf(w) === room)), teto = n0(tetos[room]); return { room, icon, ...t, teto, over: teto ? r2(t.spent - teto) : 0, overPlan: teto ? r2(t.spent + t.left - teto) : 0 }; });
+  const rows = [...ROOMS, ...NOS].map(([room, icon]) => { const t = totals(wishes.filter(w => roomOf(w) === room)), teto = n0(tetos[room]); return { room, icon, ...t, teto, over: teto ? r2(t.spent - teto) : 0, overPlan: teto ? r2(t.spent + t.left - teto) : 0 }; });
   const sum = (k) => r2(rows.reduce((s, x) => s + x[k], 0)), teto = sum('teto');
   // gastos de cômodo sem limite não entram na conta do limite
   const lim = rows.filter(x => x.teto), inLim = r2(lim.reduce((s, x) => s + x.spent, 0));

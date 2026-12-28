@@ -147,12 +147,21 @@ const MIUDEZAS = {
   'Lavanderia e limpeza': ['Mop', 'Tábua de passar', 'Escova de lavar roupa', 'Saboneteira do tanque', 'Lixeira da lavanderia', ['Pulverizadores', 2], ['Flanelas e panos de microfibra', 4], 'Luvas de limpeza', 'Cesto para os produtos de limpeza', 'Vassoura de canto'],
   'Extras': ['Tesoura comum', 'Capacho', 'Porta-chaves', 'Chaveiro reserva', 'Guarda-chuva', 'Tranca para portas', 'Protetor de tomada', 'Cofrinho', 'Livro de receitas']
 };
+// Enxoval pessoal: [item, prioridade, quantidade, observação]
+export const NOS = [['Para ela', '👩'], ['Para ele', '👨'], ['Para os dois', '💜']];
+const NOS_LISTA = {
+  'Para ela': [['Calcinhas do dia a dia', 1, 10, 'Algodão'], ['Sutiãs confortáveis', 1, 3], ['Pijamas ou camisolas', 1, 3, 'Tecido leve'], ['Sutiã para o vestido', 2, 1, 'Escolher na prova do vestido'], ['Shorts para usar por baixo', 2, 2], ['Lingerie especial', 2, 2, 'Casamento e lua de mel'], ['Robe', 2, 1], ['Chinelo de casa dela', 3, 1]],
+  'Para ele': [['Cuecas', 1, 10], ['Pares de meia', 1, 7], ['Pijamas ou short com camiseta', 1, 3, 'Tecido leve'], ['Camisetas para ficar em casa', 2, 4], ['Chinelo de casa dele', 3, 1]],
+  'Para os dois': [['Nécessaire', 2, 2], ['Roupão', 3, 2], ['Roupa de banho', 3, 2, 'Se a lua de mel for na praia'], ['Pijama combinando', 3, 2]]
+};
+export const ENX_NOS = Object.entries(NOS_LISTA).flatMap(([room, xs]) => xs.map(([name, pri, qty = 1, note = ''], k) => ({ room, name, pri, tem: false, note, qty, mini: false, order: k })));
+export const isNos = (w) => NOS.some(r => r[0] === w.room);
 export const ENXOVAL = [
   ...Object.entries(LISTA).flatMap(([room, xs]) => xs.map(([name, pri, note = '', qty = 1], k) => ({ room, name, pri: pri || null, tem: !pri, note, qty, mini: false, order: k }))),
   ...Object.entries(MIUDEZAS).flatMap(([room, xs]) => xs.map((x, k) => { const [name, qty = 1] = [].concat(x); return { room, name, pri: null, tem: false, note: '', qty, mini: true, order: 200 + k }; }))
 ];
 // Cômodo de um item: o salvo nele ou, nos itens antigos, o da lista com o mesmo nome
-export const roomOf = (w) => (ROOMS.some(r => r[0] === w.room) ? w.room : ENXOVAL.find(e => norm(e.name) === norm(w.name))?.room || (w.list === 'eletro' ? 'Cozinha' : 'Lavanderia e limpeza'));
+export const roomOf = (w) => (isNos(w) || ROOMS.some(r => r[0] === w.room) ? w.room : ENXOVAL.find(e => norm(e.name) === norm(w.name))?.room || (w.list === 'eletro' ? 'Cozinha' : 'Lavanderia e limpeza'));
 export const PRI = { 1: 'Essencial', 2: 'Logo depois', 3: 'Pode esperar' };
 
 /* ---------- importar um plano pronto (.json) ---------- */

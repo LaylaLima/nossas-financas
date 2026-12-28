@@ -561,3 +561,5 @@ input:focus,select:focus,textarea:focus{outline-color:var(--gold)}
 .addwish.one{grid-template-columns:1fr auto}
 .orc+.orc{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .orc p{margin:4px 0 0}
+.segtabs.five{overflow-x:auto;scrollbar-width:none}.segtabs.five::-webkit-scrollbar{display:none}
+.segtabs.five button{flex:1 0 auto;padding:9px 11px}

@@ -1,6 +1,6 @@
 importScripts('avisos.js');
 // Deixa o app instalável e abrindo offline. Sempre tenta a rede primeiro (código atualizado).
-const CACHE = 'financas-v19';
+const CACHE = 'financas-v20';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'crypto.js', 'backend.js', 'data.js', 'charts.js', 'xlsx.js', 'theme.js', 'insights.js', 'buys.js', 'plano.js', 'casa.js', 'avisos.js', 'config.js', 'manifest.json', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

@@ -5,7 +5,7 @@ import { brl, donut, hbars, timeChart, gauge } from './charts.js';
 import { analyze, parseQuick, incomeStats } from './insights.js';
 import { BUY_CATS, catOf, categorize, parseItems, parcelIn, parcelIdx, monthsOf, isoToday } from './buys.js';
 
-import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, ROOMS, roomOf, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
+import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, ENX_NOS, ROOMS, NOS, isNos, roomOf, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
 import { baseName, qtyOf, haveOf, spentOf, totals, buy, unbuy, budget, missing, toWish, MUDANCA, MERCADO } from './casa.js';
 
 /* ================= utilidades ================= */
@@ -869,7 +869,7 @@ function showPlan(box, plan) {
   const gOf = { cartao: () => model.cards, renda: () => model.groups.filter(g => g.kind === 'renda').flatMap(g => model.linesOf(g.id)), divida: () => model.debts, cofrinho: () => model.savers };
   const secs = [['cartao', 'Cartões'], ['renda', 'Renda prevista'], ['divida', 'Outras dívidas'], ['cofrinho', 'Cofrinho']];
   const newSteps = plan.steps.filter(p => !model.steps.some(s => norm(s.text) === norm(p.text)));
-  const newWishes = plan.wishes.filter(w => !model.allWishes().some(x => x.novo) && !model.allWishes().some(x => norm(x.name) === norm(w.name)));
+  const newWishes = plan.wishes.filter(w => !model.allWishes().some(x => x.novo && !isNos(x)) && !model.allWishes().some(x => norm(x.name) === norm(w.name)));
   box.innerHTML = `<form class="prev imp"><p class="alert info">Confira para onde vai cada linha. Meses que já têm valor não mudam, a não ser que você marque a opção no fim.</p>
     ${secs.map(([k, t]) => { const rs = plan.rows.map((r, i) => [r, i]).filter(([r]) => r.sec === k); if (!rs.length) return '';
       const ls = gOf[k](); return `<h4>${t}</h4>${rs.map(([r, i]) => { const hit = matchLine(r, ls), vs = Object.entries(r.vals); return `<div class="imp-r"><div><b>${esc(r.name)}</b><small class="muted">${vs.map(([m, v]) => `${mShort(m)} ${num(v)}`).join(' · ')}</small></div>
@@ -1333,16 +1333,19 @@ function affectedLines(buys, allBuys, sign = 1) {
 /* ---------- CASA: ENXOVAL, ORÇAMENTO E MUDANÇA ---------- */
 function tabCasa(root) {
   const seg = S.casaSeg || 'enxoval';
-  root.innerHTML = `<div class="segtabs">${[['enxoval', 'Enxoval'], ['gastos', 'Orçamento'], ['mudanca', 'Mudança'], ['mercado', 'Mercado']].map(([k, l]) => `<button data-cs="${k}" class="${seg === k ? 'on' : ''}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div><div id="casa-v"></div>`;
-  $$('[data-cs]', root).forEach(b => b.addEventListener('click', () => { S.casaSeg = b.dataset.cs; S.wBuy = S.wEdit = null; viewMain(); }));
-  ({ enxoval: casaEnxoval, gastos: casaGastos, mudanca: casaMudanca, mercado: casaMercado }[seg] || casaEnxoval)($('#casa-v', root));
+  root.innerHTML = `<div class="segtabs five">${[['enxoval', 'Casa'], ['nos', 'Nós dois'], ['gastos', 'Orçamento'], ['mudanca', 'Mudança'], ['mercado', 'Mercado']].map(([k, l]) => `<button data-cs="${k}" class="${seg === k ? 'on' : ''}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div><div id="casa-v"></div>`;
+  $$('[data-cs]', root).forEach(b => b.addEventListener('click', () => { S.casaSeg = b.dataset.cs; S.wRoom = ''; S.wSt = 'falta'; S.wBuy = S.wEdit = null; viewMain(); }));
+  ({ enxoval: casaEnxoval, nos: r => casaEnxoval(r, true), gastos: casaGastos, mudanca: casaMudanca, mercado: casaMercado }[seg] || casaEnxoval)($('#casa-v', root));
+  // mantém a aba e o filtro escolhidos à vista nas faixas que rolam
+  $$('.segtabs, .wf', root).forEach(x => { const o = $('.on', x); if (o) x.scrollLeft = o.offsetLeft - x.offsetLeft - (x.clientWidth - o.offsetWidth) / 2; });
 }
 const listen = (root) => (q, ev, fn) => $$(q, root).forEach(x => x.addEventListener(ev, e => fn(x, e)));
 
-function casaEnxoval(root) {
-  const all = model.allWishes().sort((a, b) => !!a.done - !!b.done || (a.pri || 4) - (b.pri || 4) || a.order - b.order);
+function casaEnxoval(root, nos = false) {
+  const RS = nos ? NOS : ROOMS, BASE = nos ? ENX_NOS : ENXOVAL, mine = () => model.allWishes().filter(w => isNos(w) === nos);
+  const all = mine().sort((a, b) => !!a.done - !!b.done || (a.pri || 4) - (b.pri || 4) || a.order - b.order);
   const open = all.filter(w => !w.done), done = all.filter(w => w.done), fresh = all.some(w => w.novo), T = totals(all), big = open.filter(w => !w.mini).length;
-  const st = S.wSt || 'falta', room = S.wRoom || '', more = fresh && !all.some(w => w.mini) ? missing(all) : [];
+  const st = S.wSt || 'falta', room = S.wRoom || '', more = !nos && fresh && !all.some(w => w.mini) ? missing(all) : [];
   const inRoom = (a, r) => (r ? a.filter(w => roomOf(w) === r) : a);
   const pick = { falta: open, ess: open.filter(w => w.pri === 1), mini: all.filter(w => w.mini), temos: done, tudo: all };
   const shown = inRoom(pick[st] || open, room), cnt = (k) => inRoom(pick[k], room).filter(w => k !== 'mini' || !w.done).length;
@@ -1357,7 +1360,7 @@ function casaEnxoval(root) {
         <label>Nome <input name="n" maxlength="80" required value="${nm}"></label>
         <label>Quantos precisa <input name="q" type="number" min="1" max="99" inputmode="numeric" value="${q}"></label>
         <label>${w.done ? 'Quanto custou' : 'Preço previsto'} <input name="p" class="money" inputmode="decimal" value="${(w.done ? sp : w.price) ? num(w.done ? sp : w.price) : ''}" placeholder="R$"></label>
-        <label>Cômodo <select name="r">${ROOMS.map(([r]) => `<option ${roomOf(w) === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+        <label>${nos ? 'Para quem' : 'Cômodo'} <select name="r">${RS.map(([r]) => `<option ${roomOf(w) === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
         <label>Link <input name="l" type="url" value="${esc(w.link || '')}" placeholder="https://"></label>
         <button class="btn small">Salvar</button><button type="button" class="btn small ghost" data-wcancel>Cancelar</button><button type="button" class="btn small ghost neg" data-wdel="${esc(w.id)}">Excluir</button></form></li>` : '';
     return `<li class="${w.done ? 'done' : ''}">
@@ -1370,12 +1373,16 @@ function casaEnxoval(root) {
   };
   root.innerHTML = `
   <section class="hero wed">
-    <small>Nosso enxoval</small>
+    <small>${nos ? 'Enxoval de nós dois' : 'Nosso enxoval'}</small>
     <div class="hero-v">${open.length ? `Faltam ${big || open.length} ${(big || open.length) === 1 ? 'item' : 'itens'}` : all.length ? 'Tudo pronto!' : 'Lista vazia'}</div>
     <div class="hero-sub">${big && open.length > big ? `e ${open.length - big} miudezas · ` : ''}${done.length} já temos · gastamos ${brl(T.spent)}</div>
     <div class="prog light"><i style="width:${T.n ? (T.done / T.n * 100).toFixed(1) : 0}%"></i></div>
   </section>
-  ${fresh ? '' : `<section class="card">
+  ${nos ? (all.length ? '' : `<section class="card">
+    <div class="card-h"><h3>💜 Roupa íntima, pijama e afins</h3></div>
+    <p class="muted small">Uma lista para ela, uma para ele e uma para os dois, com quantidade para comprar aos poucos até o casamento.</p>
+    <button class="btn" id="enx-new">Criar a lista</button>
+  </section>`) : fresh ? '' : `<section class="card">
     <div class="card-h"><h3>Lista nova, do zero</h3></div>
     <p class="muted small">O mínimo para a casa funcionar e as miudezas, por cômodo e com o que vocês já têm marcado.${all.length ? ` Os ${all.length} itens de hoje saem da lista.` : ''}</p>
     <button class="btn" id="enx-new">${all.length ? 'Trocar pela lista nova' : 'Criar a lista'}</button>
@@ -1384,8 +1391,8 @@ function casaEnxoval(root) {
     <p class="muted small">Tem ${more.length} itens que ainda não estão na de vocês: mesa posta, organização, decoração e as coisinhas do dia a dia. Nada é apagado.</p>
     <button class="btn" id="mini-add">Completar a lista</button></section>` : ''}
   ${all.length ? `<div class="wf" role="group" aria-label="Mostrar">${chip('wst', 'falta', st === 'falta', `Falta (${cnt('falta')})`)}${chip('wst', 'ess', st === 'ess', `Essencial (${cnt('ess')})`)}${pick.mini.length ? chip('wst', 'mini', st === 'mini', `Miudezas (${cnt('mini')})`) : ''}${chip('wst', 'temos', st === 'temos', `Já temos (${cnt('temos')})`)}${chip('wst', 'tudo', st === 'tudo', 'Tudo')}</div>
-  <div class="wf rooms" role="group" aria-label="Cômodo">${chip('wroom', '', !room, 'Casa toda')}${ROOMS.map(([r, i]) => chip('wroom', r, room === r, `${i} ${r}`)).join('')}</div>` : ''}
-  ${(all.length ? ROOMS : []).filter(([r]) => !room || r === room).map(([r, icon]) => {
+  <div class="wf rooms" role="group" aria-label="${nos ? 'Para quem' : 'Cômodo'}">${chip('wroom', '', !room, nos ? 'Todos' : 'Casa toda')}${RS.map(([r, i]) => chip('wroom', r, room === r, `${i} ${r}`)).join('')}</div>` : ''}
+  ${(all.length ? RS : []).filter(([r]) => !room || r === room).map(([r, icon]) => {
     const ws = shown.filter(w => roomOf(w) === r), full = inRoom(all, r);
     if (!ws.length && !room) return '';
     const fold = st === 'falta' || st === 'tudo', main = fold ? ws.filter(w => !w.mini) : ws, small = fold ? ws.filter(w => w.mini) : [];
@@ -1405,9 +1412,9 @@ function casaEnxoval(root) {
   on('[data-fold]', 'toggle', d => { S.wFold ||= new Set(); d.open ? S.wFold.add(d.dataset.fold) : S.wFold.delete(d.dataset.fold); });
   const nb = $('#enx-new', root), mb = $('#mini-add', root);
   nb?.addEventListener('click', act(nb, async () => {
-    const old = model.allWishes().map(w => w.id);
+    const old = mine().map(w => w.id);
     if (old.length && !confirm(`Trocar a lista?\n\nOs ${old.length} itens de hoje, com preços e links, serão apagados nos dois celulares.`)) return false;
-    await saveMany(ENXOVAL.map(toWish), 'refez a lista do enxoval');
+    await saveMany(BASE.map(toWish), nos ? 'criou o enxoval de nós dois' : 'refez a lista do enxoval');
     await removeMany(old);
     S.wSt = 'falta'; S.wRoom = '';
   }, 'Lista nova pronta!'));
@@ -1452,7 +1459,7 @@ function casaGastos(root) {
   <section class="hero wed">
     <small>Orçamento da casa</small>
     <div class="hero-v">${B.teto ? (B.free >= 0 ? `Sobram ${brl(B.free)}` : `Passou ${brl(-B.free)}`) : `${brl(B.spent)} gastos`}</div>
-    <div class="hero-sub">${B.teto ? `gastamos ${brl(B.inLim)} do limite de ${brl(B.teto)}` : 'coloque um limite para cada cômodo'}</div>
+    <div class="hero-sub">${B.teto ? `gastamos ${brl(B.inLim)} do limite de ${brl(B.teto)}` : 'coloque um limite para cada parte'}</div>
     ${B.teto ? `<div class="prog light"><i style="width:${Math.min(100, B.inLim / B.teto * 100).toFixed(1)}%"></i></div>` : ''}
   </section>
   <section class="card">
@@ -1464,11 +1471,11 @@ function casaGastos(root) {
     ${B.noPrice ? `<p class="muted small">${B.noPrice} itens ainda sem preço previsto. Toque no ✎ do item para colocar.</p>` : ''}
   </section>
   <section class="card"><details ${B.teto ? '' : 'open'}><summary><b>${B.teto ? 'Mudar os limites' : 'Definir os limites'}</b></summary>
-    <form id="f-teto">${ROOMS.map(([r, i], k) => `<label>${i} ${r} <input name="t${k}" class="money" inputmode="decimal" placeholder="R$" value="${tetos[r] ? num(tetos[r]) : ''}"></label>`).join('')}<button class="btn">Salvar limites</button></form>
+    <form id="f-teto">${[...ROOMS, ...NOS].map(([r, i], k) => `<label>${i} ${r} <input name="t${k}" class="money" inputmode="decimal" placeholder="R$" value="${tetos[r] ? num(tetos[r]) : ''}"></label>`).join('')}<button class="btn">Salvar limites</button></form>
   </details></section>`;
   const f = $('#f-teto', root), b = $('button', f);
   f.addEventListener('submit', act(b, async () => {
-    const out = {}; for (const [k, [r]] of ROOMS.entries()) { const v = parseMoney(f[`t${k}`].value); if (Number.isNaN(v)) { toast('Valor inválido.'); return false; } if (v > 0) out[r] = v; }
+    const out = {}; for (const [k, [r]] of [...ROOMS, ...NOS].entries()) { const v = parseMoney(f[`t${k}`].value); if (Number.isNaN(v)) { toast('Valor inválido.'); return false; } if (v > 0) out[r] = v; }
     await save({ ...(model.casa || { type: 'casa' }), tetos: out }, 'mudou os limites da casa');
   }, 'Limites salvos!'));
 }
