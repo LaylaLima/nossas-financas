@@ -1,5 +1,6 @@
 // "Inteligência" do app: análises automáticas feitas no próprio aparelho (os dados nunca saem descriptografados).
 import { dueList, isPlanned } from './plano.js';
+import { totals } from './casa.js';
 import { val, r2, monthStats, MESES_LONGOS, cardUse } from './data.js';
 import { brl } from './charts.js';
 
@@ -135,7 +136,7 @@ export function analyze(model, m, today = new Date()) {
 
   // 8) Casamento: em quanto tempo dá para comprar o que falta
   const wishes = model.allWishes();
-  const falta = r2(wishes.filter(w => !w.done).reduce((s, w) => s + (Number(w.price) || 0), 0));
+  const falta = totals(wishes).left;
   const saldos = [0, 1, 2].map(k => monthStats(model, shift(m, -k)).saldo).filter(s => s > 0);
   if (falta > 0 && saldos.length) {
     const ritmo = avg(saldos), meses = Math.ceil(falta / ritmo);

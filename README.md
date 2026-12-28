@@ -14,7 +14,7 @@ App de finanças do casal, com **criptografia de ponta a ponta**: lançamentos, 
 - **Painel**: dá para entender o mês só batendo o olho. Mostra quanto sobra ou falta, quanto já foi pago, para onde vai o dinheiro, os cartões e o ano inteiro (renda x despesas e saldo acumulado). Cada gráfico pode trocar de tipo (rosca, barras, colunas ou linhas).
 - **Orçamento**: as mesmas categorias da planilha (Renda, Cartões, Pessoal, Impostos, Transporte, Despesas pessoais, Lazer, Investimentos, Dependentes). Tem valor por mês, um "pago" no lugar de pintar de verde e um botão para copiar os valores do mês anterior. Dá para criar, renomear e apagar categorias e linhas.
 - **Cartões**: valor da fatura de cada cartão em destaque, para os dois mudarem rápido. Tem "fatura paga", limite opcional (com % usado) e um gráfico dos últimos 6 meses.
-- **🛋️ Casa**: o enxoval mínimo por cômodo, com filtro do que falta e do que já temos, e o preço do que foi comprado.
+- **🛋️ Casa**: *Enxoval* por cômodo (essencial, miudezas, quantidade e quanto custou), *Orçamento* com limite por cômodo e *Mudança* (o que fazer antes e depois de mudar). *Mercado* guarda o que é de consumo.
 - **Meta do cofrinho**: R$ 5.000. Dá para mudar em Plano › Guardar.
 - **Limite dos cartões:** informe o limite total de cada cartão. O disponível diminui com as compras lançadas (parcelas futuras também ocupam o limite) e volta quando a fatura é marcada como paga. O botão "conferir com o banco" acerta o valor com o app do banco. No topo aparece o total somando todos os cartões.
 - **Gastos detalhados de cada cartão** (botão 🧾 em cada cartão): escreva do seu jeito, por exemplo *"dia 03/11 500 paçoca, 700 2x calças, 400 pasta de dente"* ou *"tv 1200 em 3x"*. O app:

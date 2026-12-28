@@ -6,6 +6,7 @@ import { analyze, parseQuick, incomeStats } from './insights.js';
 import { BUY_CATS, catOf, categorize, parseItems, parcelIn, parcelIdx, monthsOf, isoToday } from './buys.js';
 
 import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, ROOMS, roomOf, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
+import { baseName, qtyOf, haveOf, spentOf, totals, buy, unbuy, budget, missing, toWish, MUDANCA, MERCADO } from './casa.js';
 
 /* ================= utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -75,6 +76,8 @@ const model = {
   get uses() { return [...S.items.values()].filter(i => i.type === 'saque').sort((a, b) => (b._at || 0) - (a._at || 0)); },
   allBuys() { return [...S.items.values()].filter(i => i.type === 'buy'); },
   buysOf(cid) { return this.allBuys().filter(b => b.card === cid); },
+  get casa() { return [...S.items.values()].filter(i => i.type === 'casa').sort((a, b) => (b._at || 0) - (a._at || 0))[0] || null; },
+  checks(t) { return [...S.items.values()].filter(i => i.type === t).sort((a, b) => a.order - b.order); },
   allWishes() { return [...S.items.values()].filter(i => i.type === 'wish'); },
   wishes(list) { return [...S.items.values()].filter(i => i.type === 'wish' && i.list === list).sort((a, b) => a.order - b.order); },
   get settings() {
@@ -375,7 +378,7 @@ function viewMain() {
   $$('[data-nav]').forEach(b => b.addEventListener('click', () => (b.dataset.nav === 'add' ? openAdd() : go(b.dataset.nav === 'contas' ? LS.get('contasSeg') || 'cartoes' : b.dataset.nav))));
   $$('[data-ct]').forEach(b => b.addEventListener('click', () => go(b.dataset.ct)));
   $('#home')?.addEventListener('click', () => go('painel'));
-  ({ painel: tabInicio, analise: tabPainel, plano: tabPlano, orcamento: tabOrcamento, cartoes: tabCartoes, casa: tabCasamento, ajustes: tabAjustes }[S.tab] || tabInicio)($('#tab'));
+  ({ painel: tabInicio, analise: tabPainel, plano: tabPlano, orcamento: tabOrcamento, cartoes: tabCartoes, casa: tabCasa, ajustes: tabAjustes }[S.tab] || tabInicio)($('#tab'));
   applyFlash(app); paintPresence(); avSync();
 }
 $('#setBtn')?.addEventListener('click', () => { if (!S.dk) return toast('Entre no cofre primeiro.'); S.tab = 'ajustes'; viewMain(); scrollTo(0, 0); });
@@ -424,8 +427,7 @@ function tabPainel(root) {
   }));
   const labels = MESES.map(m => m[0].toUpperCase() + m.slice(1));
   const wishAll = WISH_LISTS.flatMap(l => model.wishes(l.key));
-  const wTotal = r2(wishAll.reduce((s, w) => s + (Number(w.price) || 0), 0));
-  const wDone = r2(wishAll.filter(w => w.done).reduce((s, w) => s + (Number(w.price) || 0), 0));
+  const wT = totals(wishAll);
 
   const ai = analyze(model, S.month);
   const mBuys = model.allBuys().filter(b => parcelIn(b, S.month) > 0);
@@ -507,8 +509,8 @@ function tabPainel(root) {
 
   ${wishAll.length ? `<section class="card">
     <div class="card-h"><h3>🛋️ Compras da casa</h3><span class="muted small">${wishAll.filter(w => w.done).length} de ${wishAll.length} itens</span></div>
-    <div class="prog"><i style="width:${wTotal ? (wDone / wTotal * 100).toFixed(1) : 0}%"></i></div>
-    <p class="small">${brl(wDone)} comprados de ${brl(wTotal)} · <b>faltam ${brl(wTotal - wDone)}</b></p>
+    <div class="prog"><i style="width:${wT.n ? (wT.done / wT.n * 100).toFixed(1) : 0}%"></i></div>
+    <p class="small">Gastamos ${brl(wT.spent)}${wT.left ? ` · <b>previsto para o resto: ${brl(wT.left)}</b>` : ''}</p>
   </section>` : ''}
 
   ${acts.length ? `<section class="card">
@@ -612,7 +614,7 @@ function tabInicio(root) {
   $$('[data-pay]', root).forEach(b => b.addEventListener('click', act(b, async () => { const l = S.items.get(b.dataset.pay); await save({ ...l, vals: { ...l.vals, [m]: { ...l.vals[m], p: true } } }, `marcou ${l.name} como pago ✅`); }, 'Pago! ✅ Para desfazer, abra Contas.')));
   $('#allb', root)?.addEventListener('click', () => { S.allBills = !all; const y = scrollY; viewMain(); scrollTo(0, y); });
   $('#nextstep', root)?.addEventListener('change', act(null, () => save({ ...step, done: true }, `concluiu "${step.text}"`), 'Feito! ✅'));
-  $$('[data-to]', root).forEach(b => b.addEventListener('click', () => { const [t, s] = b.dataset.to.split(':'); S.month = m; S.tab = t; if (t === 'plano') S.planSeg = s; viewMain(); scrollTo(0, 0); }));
+  $$('[data-to]', root).forEach(b => b.addEventListener('click', () => { const [t, s] = b.dataset.to.split(':'); S.month = m; S.tab = t; if (t === 'plano') S.planSeg = s; if (t === 'casa') S.casaSeg = s; viewMain(); scrollTo(0, 0); }));
   $('#goav', root)?.addEventListener('click', () => { S.tab = 'ajustes'; viewMain(); scrollTo(0, 0); });
   $('#more', root).addEventListener('click', () => { S.month = m; S.tab = 'analise'; viewMain(); scrollTo(0, 0); });
 }
@@ -1328,91 +1330,170 @@ function affectedLines(buys, allBuys, sign = 1) {
   return out;
 }
 
-/* ---------- ENXOVAL ---------- */
-function tabCasamento(root) {
-  const all = model.allWishes().sort((a, b) => a.done - b.done || (a.pri || 4) - (b.pri || 4) || a.order - b.order);
-  const sum = (a) => r2(a.reduce((s, w) => s + (Number(w.price) || 0), 0));
-  const done = all.filter(w => w.done), open = all.filter(w => !w.done), fresh = all.some(w => w.novo);
-  const st = S.wSt || 'falta', room = S.wRoom || '';
+/* ---------- CASA: ENXOVAL, ORÇAMENTO E MUDANÇA ---------- */
+function tabCasa(root) {
+  const seg = S.casaSeg || 'enxoval';
+  root.innerHTML = `<div class="segtabs">${[['enxoval', 'Enxoval'], ['gastos', 'Orçamento'], ['mudanca', 'Mudança'], ['mercado', 'Mercado']].map(([k, l]) => `<button data-cs="${k}" class="${seg === k ? 'on' : ''}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div><div id="casa-v"></div>`;
+  $$('[data-cs]', root).forEach(b => b.addEventListener('click', () => { S.casaSeg = b.dataset.cs; S.wBuy = S.wEdit = null; viewMain(); }));
+  ({ enxoval: casaEnxoval, gastos: casaGastos, mudanca: casaMudanca, mercado: casaMercado }[seg] || casaEnxoval)($('#casa-v', root));
+}
+const listen = (root) => (q, ev, fn) => $$(q, root).forEach(x => x.addEventListener(ev, e => fn(x, e)));
+
+function casaEnxoval(root) {
+  const all = model.allWishes().sort((a, b) => !!a.done - !!b.done || (a.pri || 4) - (b.pri || 4) || a.order - b.order);
+  const open = all.filter(w => !w.done), done = all.filter(w => w.done), fresh = all.some(w => w.novo), T = totals(all), big = open.filter(w => !w.mini).length;
+  const st = S.wSt || 'falta', room = S.wRoom || '', more = fresh && !all.some(w => w.mini) ? missing(all) : [];
   const inRoom = (a, r) => (r ? a.filter(w => roomOf(w) === r) : a);
-  const shown = inRoom(st === 'falta' ? all.filter(w => !w.done) : st === 'ess' ? open.filter(w => w.pri === 1) : st === 'temos' ? done : all, room);
+  const pick = { falta: open, ess: open.filter(w => w.pri === 1), mini: all.filter(w => w.mini), temos: done, tudo: all };
+  const shown = inRoom(pick[st] || open, room), cnt = (k) => inRoom(pick[k], room).filter(w => k !== 'mini' || !w.done).length;
   const chip = (k, v, on, label) => `<button class="chip${on ? ' on' : ''}" data-${k}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
+  const row = (w) => {
+    const q = qtyOf(w), h = haveOf(w), nm = esc(baseName(w)), sp = spentOf(w);
+    const form = S.wBuy === w.id ? `<li class="wbuy"><form data-wbuy="${esc(w.id)}">
+        ${q > 1 ? `<label>Quantos agora? <input name="k" type="number" min="1" max="${q - h}" value="${q - h}" inputmode="numeric"></label>` : ''}
+        <label>Quanto custou${q > 1 ? ' tudo' : ''}? <input name="p" class="money" inputmode="decimal" placeholder="R$"></label>
+        <button class="btn small">Comprei</button><button type="button" class="btn small ghost" data-wgift="${esc(w.id)}">Ganhamos</button><button type="button" class="btn small ghost" data-wcancel>Cancelar</button></form></li>`
+      : S.wEdit === w.id ? `<li class="wbuy"><form data-wform="${esc(w.id)}">
+        <label>Nome <input name="n" maxlength="80" required value="${nm}"></label>
+        <label>Quantos precisa <input name="q" type="number" min="1" max="99" inputmode="numeric" value="${q}"></label>
+        <label>${w.done ? 'Quanto custou' : 'Preço previsto'} <input name="p" class="money" inputmode="decimal" value="${(w.done ? sp : w.price) ? num(w.done ? sp : w.price) : ''}" placeholder="R$"></label>
+        <label>Cômodo <select name="r">${ROOMS.map(([r]) => `<option ${roomOf(w) === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+        <label>Link <input name="l" type="url" value="${esc(w.link || '')}" placeholder="https://"></label>
+        <button class="btn small">Salvar</button><button type="button" class="btn small ghost" data-wcancel>Cancelar</button><button type="button" class="btn small ghost neg" data-wdel="${esc(w.id)}">Excluir</button></form></li>` : '';
+    return `<li class="${w.done ? 'done' : ''}">
+        <label class="chk"><input type="checkbox" data-wdone="${esc(w.id)}" aria-label="${nm}: já temos" ${w.done || S.wBuy === w.id ? 'checked' : ''}><span></span></label>
+        <div class="wl-m"><span>${nm}</span>${q > 1 ? `<small class="qtd">${w.done ? `${q} unidades` : `${h} de ${q}`}</small>` : ''}${w.pri === 1 && !w.done && st !== 'ess' ? `<small class="pri p1">${PRI[1]}</small>` : ''}${w.note && !w.done ? `<small class="muted">${esc(w.note)}</small>` : ''}</div>
+        ${/^https?:\/\//i.test(w.link || '') ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer" class="wl-link" aria-label="Abrir link">🔗</a>` : ''}
+        ${w.done || h ? (sp ? `<b class="wsp">${brl(sp)}</b>` : '') : w.price ? `<span class="wsp muted">~${brl(w.price)}</span>` : ''}
+        <button class="icon del" data-wedit="${esc(w.id)}" aria-label="Mudar ${nm}">✎</button>
+      </li>${form}`;
+  };
   root.innerHTML = `
   <section class="hero wed">
     <small>Nosso enxoval</small>
-    <div class="hero-v">${open.length ? `Faltam ${open.length} ${open.length === 1 ? 'item' : 'itens'}` : all.length ? 'Tudo pronto!' : 'Lista vazia'}</div>
-    <div class="hero-sub">${done.length} de ${all.length} já temos · gastamos ${brl(sum(done))}${sum(open) ? ` · previsto para o resto: ${brl(sum(open))}` : ''}</div>
-    <div class="prog light"><i style="width:${all.length ? (done.length / all.length * 100).toFixed(1) : 0}%"></i></div>
+    <div class="hero-v">${open.length ? `Faltam ${big || open.length} ${(big || open.length) === 1 ? 'item' : 'itens'}` : all.length ? 'Tudo pronto!' : 'Lista vazia'}</div>
+    <div class="hero-sub">${big && open.length > big ? `e ${open.length - big} miudezas · ` : ''}${done.length} já temos · gastamos ${brl(T.spent)}</div>
+    <div class="prog light"><i style="width:${T.n ? (T.done / T.n * 100).toFixed(1) : 0}%"></i></div>
   </section>
   ${fresh ? '' : `<section class="card">
     <div class="card-h"><h3>Lista nova, do zero</h3></div>
-    <p class="muted small">O mínimo para a casa funcionar, separado por cômodo e com o que vocês já têm marcado.${all.length ? ` Os ${all.length} itens de hoje saem da lista.` : ''}</p>
+    <p class="muted small">O mínimo para a casa funcionar e as miudezas, por cômodo e com o que vocês já têm marcado.${all.length ? ` Os ${all.length} itens de hoje saem da lista.` : ''}</p>
     <button class="btn" id="enx-new">${all.length ? 'Trocar pela lista nova' : 'Criar a lista'}</button>
   </section>`}
-  ${all.length ? `<div class="wf" role="group" aria-label="Mostrar">${chip('wst', 'falta', st === 'falta', `Falta comprar (${inRoom(open, room).length})`)}${chip('wst', 'ess', st === 'ess', `Só o essencial (${inRoom(open, room).filter(w => w.pri === 1).length})`)}${chip('wst', 'temos', st === 'temos', `Já temos (${inRoom(done, room).length})`)}${chip('wst', 'tudo', st === 'tudo', 'Tudo')}</div>
-  <div class="wf" role="group" aria-label="Cômodo">${chip('wroom', '', !room, 'Casa toda')}${ROOMS.map(([r, i]) => chip('wroom', r, room === r, `${i} ${r}`)).join('')}</div>` : ''}
+  ${more.length > 5 ? `<section class="card"><div class="card-h"><h3>🧷 Lista completa</h3></div>
+    <p class="muted small">Tem ${more.length} itens que ainda não estão na de vocês: mesa posta, organização, decoração e as coisinhas do dia a dia. Nada é apagado.</p>
+    <button class="btn" id="mini-add">Completar a lista</button></section>` : ''}
+  ${all.length ? `<div class="wf" role="group" aria-label="Mostrar">${chip('wst', 'falta', st === 'falta', `Falta (${cnt('falta')})`)}${chip('wst', 'ess', st === 'ess', `Essencial (${cnt('ess')})`)}${pick.mini.length ? chip('wst', 'mini', st === 'mini', `Miudezas (${cnt('mini')})`) : ''}${chip('wst', 'temos', st === 'temos', `Já temos (${cnt('temos')})`)}${chip('wst', 'tudo', st === 'tudo', 'Tudo')}</div>
+  <div class="wf rooms" role="group" aria-label="Cômodo">${chip('wroom', '', !room, 'Casa toda')}${ROOMS.map(([r, i]) => chip('wroom', r, room === r, `${i} ${r}`)).join('')}</div>` : ''}
   ${(all.length ? ROOMS : []).filter(([r]) => !room || r === room).map(([r, icon]) => {
     const ws = shown.filter(w => roomOf(w) === r), full = inRoom(all, r);
     if (!ws.length && !room) return '';
+    const fold = st === 'falta' || st === 'tudo', main = fold ? ws.filter(w => !w.mini) : ws, small = fold ? ws.filter(w => w.mini) : [];
+    const isOpen = S.wFold?.has(r) || small.some(w => w.id === S.wBuy || w.id === S.wEdit);
     return `<section class="card">
-      <div class="card-h"><h3>${icon} ${r}</h3><span class="muted small">${full.filter(w => w.done).length} de ${full.length} já temos</span></div>
-      ${ws.length ? '' : `<p class="muted small">${st === 'falta' || st === 'ess' ? 'Não falta nada aqui.' : 'Nada aqui ainda.'}</p>`}
-      <ul class="wl">${ws.map(w => `<li class="${w.done ? 'done' : ''}">
-        <label class="chk"><input type="checkbox" data-wdone="${esc(w.id)}" aria-label="${esc(w.name)}: já temos" ${w.done || S.wBuy === w.id ? 'checked' : ''}><span></span></label>
-        <div class="wl-m"><span>${esc(w.name)}</span>${w.pri && !w.done ? `<small class="pri p${w.pri}">${PRI[w.pri]}</small>` : ''}${w.note && !w.done ? `<small class="muted">${esc(w.note)}</small>` : ''}</div>
-        ${/^https?:\/\//i.test(w.link || '') ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer" class="wl-link" aria-label="Abrir link">🔗</a>` : ''}
-        ${S.wBuy === w.id ? '' : `<input class="money sm" inputmode="decimal" data-wprice="${esc(w.id)}" aria-label="Preço de ${esc(w.name)}" value="${w.price ? num(w.price) : ''}" placeholder="R$">
-        <button class="icon del" data-wdel="${esc(w.id)}" aria-label="Excluir ${esc(w.name)}">✕</button>`}
-      </li>${S.wBuy === w.id ? `<li class="wbuy"><form data-wbuy="${esc(w.id)}"><label>Quanto custou? <input name="p" class="money" inputmode="decimal" value="${w.price ? num(w.price) : ''}" placeholder="R$"></label><button class="btn small">Comprei</button><button type="button" class="btn small ghost" data-wgift="${esc(w.id)}">Ganhamos</button></form></li>` : ''}`).join('')}</ul>
-      <form class="addwish" data-room="${r}">
-        <input name="n" placeholder="+ adicionar item" aria-label="Novo item em ${r}" maxlength="80" required>
-        <input name="p" inputmode="decimal" placeholder="R$" aria-label="Preço" class="sm">
-        <input name="l" type="url" placeholder="link (opcional)" aria-label="Link">
-        <button class="btn small">Adicionar</button>
-      </form>
+      <div class="card-h"><h3>${icon} ${r}</h3><span class="muted small">${full.filter(w => w.done).length} de ${full.length}</span></div>
+      ${ws.length ? '' : `<p class="muted small">Nada para mostrar aqui.</p>`}
+      <ul class="wl">${main.map(row).join('')}</ul>
+      ${small.length ? `<details class="mini" data-fold="${r}" ${isOpen ? 'open' : ''}><summary>🧷 Miudezas (${small.length})</summary><ul class="wl">${small.map(row).join('')}</ul></details>` : ''}
+      <form class="addwish one" data-room="${r}"><input name="n" placeholder="+ adicionar item" aria-label="Novo item em ${r}" maxlength="80" required><button class="btn small">Adicionar</button></form>
     </section>`;
-  }).join('')}${all.length && !room && !shown.length ? `<p class="muted small">${st === 'falta' || st === 'ess' ? '✅ Não falta nada.' : 'Nada marcado ainda.'}</p>` : ''}`;
-  const on = (q, ev, fn) => $$(q, root).forEach(x => x.addEventListener(ev, e => fn(x, e)));
-  const put = async (o, what) => { try { await save(o, what); } catch (e) { toast(errMsg(e)); } viewMain(); };
-  on('[data-wst]', 'click', b => { S.wSt = b.dataset.wst; S.wBuy = null; viewMain(); });
-  on('[data-wroom]', 'click', b => { S.wRoom = b.dataset.wroom; S.wBuy = null; viewMain(); });
-  const nb = $('#enx-new', root);
-  if (nb) nb.addEventListener('click', act(nb, async () => {
+  }).join('')}${all.length && !room && !shown.length ? '<p class="muted small">Nada para mostrar neste filtro.</p>' : ''}`;
+  const on = listen(root), put = async (o, what) => { S.wBuy = S.wEdit = null; const y = scrollY; try { await save(o, what); } catch (e) { toast(errMsg(e)); } viewMain(); scrollTo(0, y); };
+  const redraw = () => { const y = scrollY; viewMain(); scrollTo(0, y); };
+  on('[data-wst]', 'click', b => { S.wSt = b.dataset.wst; S.wBuy = S.wEdit = null; redraw(); });
+  on('[data-wroom]', 'click', b => { S.wRoom = b.dataset.wroom; S.wBuy = S.wEdit = null; redraw(); });
+  on('[data-fold]', 'toggle', d => { S.wFold ||= new Set(); d.open ? S.wFold.add(d.dataset.fold) : S.wFold.delete(d.dataset.fold); });
+  const nb = $('#enx-new', root), mb = $('#mini-add', root);
+  nb?.addEventListener('click', act(nb, async () => {
     const old = model.allWishes().map(w => w.id);
     if (old.length && !confirm(`Trocar a lista?\n\nOs ${old.length} itens de hoje, com preços e links, serão apagados nos dois celulares.`)) return false;
-    await saveMany(ENXOVAL.map(w => ({ type: 'wish', novo: true, list: 'itens', room: w.room, name: w.name, pri: w.pri, note: w.note, price: null, link: '', done: w.tem, order: w.order })), 'refez a lista do enxoval');
+    await saveMany(ENXOVAL.map(toWish), 'refez a lista do enxoval');
     await removeMany(old);
     S.wSt = 'falta'; S.wRoom = '';
   }, 'Lista nova pronta!'));
+  mb?.addEventListener('click', act(mb, async () => { await saveMany(more.map(toWish), `completou o enxoval com ${more.length} itens`); S.wSt = 'falta'; }, 'Lista completa!'));
   on('[data-wdone]', 'change', cb => {
     const w = S.items.get(cb.dataset.wdone);
-    if (!cb.checked && w.done) return put({ ...w, done: false }, `voltou "${w.name}" para falta comprar`);
-    S.wBuy = cb.checked ? w.id : null; viewMain(); $('[data-wbuy] input')?.focus();
+    if (w.done) return put(unbuy(w), `voltou "${baseName(w)}" para falta comprar`);
+    S.wEdit = null; S.wBuy = cb.checked ? w.id : null; redraw(); $('[data-wbuy] [name=p]')?.focus({ preventScroll: true });
   });
-  const bought = (w, price, what) => { S.wBuy = null; return put({ ...w, done: true, price }, what); };
+  on('[data-wedit]', 'click', b => { S.wBuy = null; S.wEdit = S.wEdit === b.dataset.wedit ? null : b.dataset.wedit; redraw(); });
+  on('[data-wcancel]', 'click', () => { S.wBuy = S.wEdit = null; redraw(); });
+  const kOf = (f) => Math.max(1, Math.round(Number(f.k?.value) || 1));
   on('[data-wbuy]', 'submit', (f, e) => {
     e.preventDefault(); const w = S.items.get(f.dataset.wbuy), v = parseMoney(f.p.value);
     if (Number.isNaN(v)) return toast('Valor inválido.');
     if (!v) return toast('Coloque o preço, ou toque em Ganhamos.');
-    bought(w, v, `comprou "${w.name}" por ${brl(v)} 🛍️`);
+    put(buy(w, kOf(f), v), `comprou "${baseName(w)}" por ${brl(v)} 🛍️`);
   });
-  on('[data-wgift]', 'click', b => { const w = S.items.get(b.dataset.wgift); bought(w, null, `ganhou "${w.name}" 🎁`); });
-  on('[data-wprice]', 'change', inp => {
-    const v = parseMoney(inp.value); if (Number.isNaN(v)) return toast('Valor inválido.');
-    const w = S.items.get(inp.dataset.wprice); put({ ...w, price: v || null }, `mudou o preço de "${w.name}" para ${brl(v)}`);
+  on('[data-wgift]', 'click', b => { const w = S.items.get(b.dataset.wgift); put(buy(w, kOf(b.form), 0), `ganhou "${baseName(w)}" 🎁`); });
+  on('[data-wform]', 'submit', (f, e) => {
+    e.preventDefault(); const w = S.items.get(f.dataset.wform), v = parseMoney(f.p.value), link = f.l.value.trim(), q = Math.min(99, Math.max(1, Math.round(Number(f.q.value) || 1)));
+    if (Number.isNaN(v)) return toast('Valor inválido.');
+    if (link && !/^https?:\/\//i.test(link)) return toast('O link precisa começar com https://');
+    const had = haveOf(w), done = had >= q;
+    const o = { ...w, name: f.n.value.trim(), qty: q, have: Math.min(had, q), done, room: f.r.value, link, spent: w.done ? v || 0 : spentOf(w), price: w.done ? w.price : v || null };
+    put(o, `mudou "${o.name}" no enxoval`);
   });
   on('[data-wdel]', 'click', async b => {
-    const w = S.items.get(b.dataset.wdel); if (!confirm(`Excluir "${w.name}"?`)) return;
-    await removeMany([w.id]).catch(e => toast(errMsg(e))); viewMain();
+    const w = S.items.get(b.dataset.wdel); if (!confirm(`Excluir "${baseName(w)}"?`)) return;
+    S.wEdit = null; await removeMany([w.id]).catch(e => toast(errMsg(e))); redraw();
   });
   on('.addwish', 'submit', (f, e) => {
-    e.preventDefault();
-    const p = parseMoney(f.p.value), link = f.l.value.trim(), name = f.n.value.trim();
-    if (Number.isNaN(p)) return toast('Valor inválido.');
-    if (link && !/^https?:\/\//i.test(link)) return toast('O link precisa começar com https://');
-    if (st === 'temos' || st === 'ess') S.wSt = 'falta';
-    put({ type: 'wish', novo: fresh || undefined, list: 'itens', room: f.dataset.room, name, price: p || null, link, note: '', done: false, order: 900 + all.length }, `adicionou "${name}" ao enxoval`);
+    e.preventDefault(); const name = f.n.value.trim(); if (!name) return;
+    if (st !== 'mini') S.wSt = 'falta';
+    put({ type: 'wish', novo: fresh || undefined, list: 'itens', room: f.dataset.room, name, qty: 1, have: 0, price: null, spent: 0, link: '', note: '', mini: st === 'mini', done: false, order: 900 + all.length }, `adicionou "${name}" ao enxoval`);
   });
+}
+
+function casaGastos(root) {
+  const tetos = model.casa?.tetos || {}, B = budget(model.allWishes(), tetos);
+  root.innerHTML = `
+  <section class="hero wed">
+    <small>Orçamento da casa</small>
+    <div class="hero-v">${B.teto ? (B.free >= 0 ? `Sobram ${brl(B.free)}` : `Passou ${brl(-B.free)}`) : `${brl(B.spent)} gastos`}</div>
+    <div class="hero-sub">${B.teto ? `gastamos ${brl(B.inLim)} do limite de ${brl(B.teto)}` : 'coloque um limite para cada cômodo'}</div>
+    ${B.teto ? `<div class="prog light"><i style="width:${Math.min(100, B.inLim / B.teto * 100).toFixed(1)}%"></i></div>` : ''}
+  </section>
+  <section class="card">
+    ${B.rows.map(x => `<div class="orc">
+      <div class="card-h"><h3>${x.icon} ${x.room}</h3><b>${brl(x.spent)}${x.teto ? `<small class="muted"> de ${brl(x.teto)}</small>` : ''}</b></div>
+      ${x.teto ? `<div class="prog small ${x.over > 0 ? 'warn' : ''}"><i style="width:${Math.min(100, x.spent / x.teto * 100).toFixed(1)}%"></i></div>` : ''}
+      <p class="small ${x.overPlan > 0 ? 'neg' : 'muted'}">${x.over > 0 ? `Passou ${brl(x.over)} do limite.` : x.overPlan > 0 ? `Com o que falta comprar, passa ${brl(x.overPlan)} do limite.` : x.teto ? `Ainda pode gastar ${brl(-x.over)}.` : 'Sem limite.'}${x.left ? ` Previsto para o resto: ${brl(x.left)}.` : ''}</p>
+    </div>`).join('')}
+    ${B.noPrice ? `<p class="muted small">${B.noPrice} itens ainda sem preço previsto. Toque no ✎ do item para colocar.</p>` : ''}
+  </section>
+  <section class="card"><details ${B.teto ? '' : 'open'}><summary><b>${B.teto ? 'Mudar os limites' : 'Definir os limites'}</b></summary>
+    <form id="f-teto">${ROOMS.map(([r, i], k) => `<label>${i} ${r} <input name="t${k}" class="money" inputmode="decimal" placeholder="R$" value="${tetos[r] ? num(tetos[r]) : ''}"></label>`).join('')}<button class="btn">Salvar limites</button></form>
+  </details></section>`;
+  const f = $('#f-teto', root), b = $('button', f);
+  f.addEventListener('submit', act(b, async () => {
+    const out = {}; for (const [k, [r]] of ROOMS.entries()) { const v = parseMoney(f[`t${k}`].value); if (Number.isNaN(v)) { toast('Valor inválido.'); return false; } if (v > 0) out[r] = v; }
+    await save({ ...(model.casa || { type: 'casa' }), tetos: out }, 'mudou os limites da casa');
+  }, 'Limites salvos!'));
+}
+
+const casaMudanca = (root) => casaLista(root, { type: 'mudanca', base: MUDANCA, small: 'Lista da mudança', icon: '📦', intro: 'O que ver antes de alugar, na entrega das chaves, na semana da mudança e no primeiro dia. Depois é só ir marcando.', done: 'feitos', all: 'Tudo feito!', end: 'Bem-vindos à casa nova', next: 'Próximo', add: 'tarefa', did: 'fez' });
+const casaMercado = (root) => casaLista(root, { type: 'mercado', base: MERCADO, small: 'Lista de mercado', icon: '🛒', intro: 'O que acaba e precisa repor, e o que é bom ter em casa. Fica separado do enxoval.', done: 'no carrinho', all: 'Compra feita!', end: 'Toque em recomeçar para a próxima compra', next: 'Falta', add: 'item', did: 'pegou', again: true });
+// lista simples de marcar, por grupo
+function casaLista(root, o) {
+  const ms = model.checks(o.type), nd = ms.filter(x => x.done).length, fases = [...new Set([...Object.keys(o.base), ...ms.map(x => x.fase)])], nx = ms.find(x => !x.done);
+  root.innerHTML = ms.length ? `
+  <section class="hero wed"><small>${o.small}</small><div class="hero-v">${nd === ms.length ? o.all : `${nd} de ${ms.length} ${o.done}`}</div>
+    <div class="hero-sub">${nx ? `${o.next}: ${esc(nx.text)}` : o.end}</div><div class="prog light"><i style="width:${(nd / ms.length * 100).toFixed(1)}%"></i></div></section>
+  ${o.again && nd ? '<button class="btn small ghost" id="ls-again">↺ Recomeçar a lista</button>' : ''}
+  ${fases.map(fs => { const xs = ms.filter(x => x.fase === fs); return `<section class="card"><div class="card-h"><h3>${esc(fs)}</h3><span class="muted small">${xs.filter(x => x.done).length} de ${xs.length}</span></div>
+    <ul class="wl steps">${xs.map(x => `<li class="${x.done ? 'done' : ''}"><label class="chk step"><input type="checkbox" data-mv="${esc(x.id)}" ${x.done ? 'checked' : ''}><b>${esc(x.text)}</b></label><button class="icon del" data-mvdel="${esc(x.id)}" aria-label="Excluir ${esc(x.text)}">✕</button></li>`).join('')}</ul>
+    <form class="addwish one" data-mvadd="${esc(fs)}"><input name="n" placeholder="+ adicionar ${o.add}" aria-label="Adicionar em ${esc(fs)}" maxlength="200" required><button class="btn small">Adicionar</button></form></section>`; }).join('')}` : `
+  <section class="card"><div class="card-h"><h3>${o.icon} ${o.small}</h3></div>
+    <p class="muted small">${o.intro}</p>
+    <button class="btn" id="mv-new">Criar a lista</button></section>`;
+  const on = listen(root), nb = $('#mv-new', root), ab = $('#ls-again', root), low = o.small.toLowerCase();
+  nb?.addEventListener('click', act(nb, () => saveMany(Object.entries(o.base).flatMap(([fase, xs], i) => xs.map((text, k) => ({ type: o.type, fase, text, done: false, order: i * 100 + k }))), `criou a ${low}`), 'Lista criada!'));
+  ab?.addEventListener('click', act(ab, () => saveMany(ms.filter(x => x.done).map(x => ({ ...x, done: false })), `recomeçou a ${low}`), 'Tudo desmarcado!'));
+  on('[data-mv]', 'change', (cb, e) => act(null, () => { const x = S.items.get(cb.dataset.mv); return save({ ...x, done: cb.checked }, `${cb.checked ? o.did : 'desmarcou'} "${x.text}"`); })(e));
+  on('[data-mvdel]', 'click', (b, e) => act(null, async () => { const x = S.items.get(b.dataset.mvdel); if (!confirm(`Excluir "${x.text}"?`)) return false; await removeMany([x.id]); })(e));
+  on('[data-mvadd]', 'submit', (f, e) => act($('button', f), () => save({ type: o.type, fase: f.dataset.mvadd, text: f.n.value.trim(), done: false, order: (Math.max(0, fases.indexOf(f.dataset.mvadd)) + 1) * 100 - 1 }, `adicionou "${f.n.value.trim()}" na ${low}`))(e));
 }
 
 /* ---------- AJUSTES ---------- */
