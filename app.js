@@ -6,7 +6,8 @@ import { analyze, parseQuick, incomeStats } from './insights.js';
 import { BUY_CATS, catOf, categorize, parseItems, parcelIn, parcelIdx, monthsOf, isoToday } from './buys.js';
 
 import { debtPlan, PLAN_GROUPS, FASES, DEFAULT_STEPS, ENXOVAL, ENX_NOS, ROOMS, NOS, isNos, roomOf, PRI, norm, isPlanned, dueList, planTotals, cardPlan, monthlyRate, installInvoice, payOff, spread, rebalance, timeline, savings, readPlan, matchLine, mergeVals } from './plano.js';
-import { baseName, qtyOf, haveOf, spentOf, totals, buy, unbuy, budget, missing, toWish, MUDANCA, MERCADO } from './casa.js';
+import { baseName, qtyOf, haveOf, spentOf, leftOf, totals, buy, unbuy, budget, missing, toWish, MUDANCA, MERCADO } from './casa.js';
+import { REGRAS, leftover, usedOf, advise, deposit, anticipate, wishText } from './sobra.js';
 
 /* ================= utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -76,6 +77,7 @@ const model = {
   get uses() { return [...S.items.values()].filter(i => i.type === 'saque').sort((a, b) => (b._at || 0) - (a._at || 0)); },
   allBuys() { return [...S.items.values()].filter(i => i.type === 'buy'); },
   buysOf(cid) { return this.allBuys().filter(b => b.card === cid); },
+  get sobras() { return [...S.items.values()].filter(i => i.type === 'sobra').sort((a, b) => (b._at || 0) - (a._at || 0)); },
   get casa() { return [...S.items.values()].filter(i => i.type === 'casa').sort((a, b) => (b._at || 0) - (a._at || 0))[0] || null; },
   checks(t) { return [...S.items.values()].filter(i => i.type === t).sort((a, b) => a.order - b.order); },
   allWishes() { return [...S.items.values()].filter(i => i.type === 'wish'); },
@@ -596,6 +598,7 @@ function tabInicio(root) {
     <div class="eq"><span>Entra<b>${brl(st.renda)}</b></span><i>−</i><span>Contas<b>${brl(st.despesas)}</b></span></div>
   </section>
   ${late.length && late[0].days < 0 ? `<p class="alert warn">⏰ <b>${esc(late[0].c.name)}</b> venceu e não está marcada como paga.</p>` : ''}
+  ${!none && leftover(model, m) > 0 ? `<button class="btn ghost full" data-to="plano:sobrou">💡 O que fazer com os ${brl(leftover(model, m))}?</button>` : ''}
   ${st.saldo < 0 ? '<p class="alert warn">Não dá para pagar tudo este mês. Em <b>Plano › Quitar</b>, simule o parcelamento de uma fatura.</p>' : ''}
   <section class="card">
     <div class="card-h"><h3>O que pagar</h3>${st.despesas ? `<span class="muted small">falta ${brl(bills.reduce((s, l) => s + val(l, m), 0))}</span>` : ''}</div>
@@ -683,6 +686,67 @@ const me = () => model.settings.people[S.user?.id] || model.settings.p1;
 // executa, avisa se der erro e redesenha
 const act = (b, fn, ok) => async (ev) => { ev?.preventDefault?.(); if (b) busy(b, true, 'Salvando…'); const y = scrollY; try { if ((await fn(ev)) === false) { if (b) busy(b, false); return; } if (ok) toast(ok); viewMain(); scrollTo(0, y); } catch (e) { toast(errMsg(e), 5000); if (b) busy(b, false); } };
 
+const keepOn = (root) => $$('.segtabs, .wf', root).forEach(x => { const o = $('.on', x); if (o) x.scrollLeft = o.offsetLeft - x.offsetLeft - (x.clientWidth - o.offsetWidth) / 2; });
+/* ---------- SOBROU: O QUE FAZER COM O QUE SOBRA ---------- */
+function viewSobrou(root) {
+  const m = S.month, st = monthStats(model, m), calc = leftover(model, m), used = usedOf(model, m), mes = MESES_LONGOS[Number(m.slice(5)) - 1].toLowerCase();
+  const typed = S.sobraV?.m === m ? S.sobraV.v : null, amount = typed ?? Math.max(0, calc), regra = REGRAS[model.plano?.regra] ? model.plano.regra : '70';
+  const A = advise(model, m, amount, regra), hist = model.sobras.filter(x => x.m === m), pot = model.sysLine('sobra');
+  const view = {
+    segurar: (s) => ['🛟', `Deixe separado para ${MESES_LONGOS[Number(s.m.slice(5)) - 1].toLowerCase()}`, 'Pelo que já está lançado, o mês que vem fecha no vermelho. Esse dinheiro cobre a falta.', ''],
+    reserva: (s) => ['🐷', 'Guarde para imprevisto', `Vocês têm ${brl(s.now)} guardados. Com uns R$ 300, um susto não vai parar no cartão.`, 'Guardei'],
+    divida: (s) => ['💳', s.ends ? `Quite ${esc(s.l.name)}` : `Adiante ${esc(s.l.name)}`, `${s.ends ? 'Acaba com o que ainda falta nos próximos meses.' : `Dos próximos meses ainda faltam ${brl(s.rest)}. As últimas parcelas caem primeiro.`}${s.card ? ' Peça ao banco para antecipar e pergunte do desconto.' : ''}`, 'Já paguei'],
+    compra: (s) => ['🛍️', `Compre ${esc(wishText(s.w))}`, `${s.w.pri ? PRI[s.w.pri] : 'Da lista'} · ${esc(roomOf(s.w))}. É o preço previsto: se achar mais barato, melhor.`, 'Comprei'],
+    guardar: (s) => ['💰', s.goal ? `Junte para ${esc(baseName(s.goal))}` : 'Guarde no cofrinho', s.goal ? `Custa uns ${brl(leftOf(s.goal))}. Ainda não cabe, então vá juntando.` : s.falta ? `Faltam ${brl(s.falta)} para a meta de vocês.` : 'A meta já foi alcançada. Isso é folga!', 'Guardei'],
+    livre: (s) => ['🎈', 'Livre para vocês dois', `Os ${s.p}% da renda para passear, comer fora ou o que quiserem, sem culpa.`, 'Separei']
+  };
+  const regraHtml = () => A.rule || A.debts ? `<section class="card"><div class="card-h"><h3>${A.debts ? 'Depois das dívidas' : 'Divisão da renda'}</h3></div>
+    <div class="wf">${Object.entries(REGRAS).map(([k, r]) => `<button class="chip${regra === k ? ' on' : ''}" data-sm="${k}" aria-pressed="${regra === k}">${r.n}</button>`).join('')}</div>
+    ${[['contas', '🏠', 'Contas e dia a dia'], ['guardar', '💍', 'Guardar e enxoval'], ['livre', '🎈', 'Livre para vocês']].map(([k, ic, n]) => { const p = REGRAS[regra][k], x = A.rule?.[k]; return `<div class="rg"><span>${ic} ${n}</span><b>${p}%${st.renda ? ` · ${brl(st.renda * p / 100)}` : ''}</b>${x && x.now ? `<small class="${k === 'contas' && x.now > x.max + 0.009 ? 'neg' : 'muted'}">${k === 'contas' ? `As contas estão em ${brl(x.now)}${x.now > x.max + 0.009 ? `, ${brl(x.now - x.max)} acima` : ''}` : `Já foram ${brl(x.now)}`}</small>` : ''}</div>`; }).join('')}
+  </section>` : '';
+  root.innerHTML = `${monthBar()}
+  <section class="hero ${amount > 0 ? '' : 'bad'}">
+    <small>${st.saldo < 0 ? `${mes} está no vermelho` : `${used ? 'Ainda sobra' : 'Sobra'} de ${mes}`}</small>
+    <div class="hero-v">${brl(st.saldo < 0 ? -st.saldo : Math.max(0, calc))}</div>
+    <div class="hero-sub">Entra ${brl(st.renda)} e sai ${brl(st.despesas)}${used ? ` · já usaram ${brl(used)} da sobra` : ''}</div>
+  </section>
+  ${A.late.length ? `<p class="alert warn">⏰ Antes de tudo: <b>${esc(A.late[0].c.name)}</b> venceu e não está marcada como paga.</p>` : ''}
+  <section class="card"><form id="f-sob"><label>Quanto sobrou de verdade?<input name="v" class="money" inputmode="decimal" value="${amount ? num(amount) : ''}" placeholder="R$"></label><button class="btn small">Calcular</button></form>
+    <p class="muted small">Olhe o saldo da conta e tire comida e transporte até o próximo pagamento.${typed != null && typed > Math.max(0, calc) + 0.009 ? ' <span class="neg">Esse valor é maior que a sobra lançada. Confira se falta anotar alguma conta.</span>' : ''}</p>
+  </section>
+  ${A.debts ? `<p class="alert info">💪 Enquanto tiver dívida, <b>tudo que sobra vai para quitar</b>. Depois deste mês ainda faltam ${brl(A.owe)}.</p>` : ''}
+  ${A.debts ? '' : regraHtml()}
+  ${A.steps.length ? `<section class="card"><div class="card-h"><h3>Meu conselho</h3></div>
+    <ol class="sob">${A.steps.map((s, i) => { const [ic, t, d, b] = view[s.kind](s); return `<li><span class="sob-i">${ic}</span><div><div class="sob-t"><b>${t}</b><strong>${brl(s.v)}</strong></div><p class="muted small">${d}</p>${b ? `<button class="btn small ghost" data-sdo="${i}">${b}</button>` : ''}</div></li>`; }).join('')}</ol>
+    ${A.rule && A.noPrice.length ? `<p class="muted small">Sem preço, não sei se cabe: ${A.noPrice.map(w => `<b>${esc(baseName(w))}</b>`).join(', ')}. <button class="link" data-goc>Colocar preço</button></p>` : ''}
+  </section>` : `<section class="card"><p class="muted">${st.saldo < 0 ? `Este mês não sobra: faltam ${brl(-st.saldo)}. Em <b>Quitar</b>, dá para simular o parcelamento de uma fatura.` : used ? '🎉 Vocês já deram destino a tudo que sobrou.' : 'Ainda não sobra nada neste mês. Se entrar um extra, coloque o valor acima.'}</p></section>`}
+  ${A.debts ? regraHtml() : ''}
+  ${hist.length ? `<section class="card"><div class="card-h"><h3>Usado da sobra</h3><b>${brl(used)}</b></div><ul class="acts">${hist.map(x => `<li class="due-li"><span>${esc(x.name)}</span><span>${brl(x.v)} <button class="icon del" data-sdel="${esc(x.id)}" aria-label="Tirar ${esc(x.name)} da conta">✕</button></span></li>`).join('')}</ul></section>` : ''}
+  <p class="muted small center">É uma sugestão pelas contas que estão no app. A decisão é de vocês dois.</p>`;
+  const on = listen(root);
+  on('#f-sob', 'submit', (f, e) => { e.preventDefault(); const v = parseMoney(f.v.value); if (Number.isNaN(v) || v < 0) return toast('Valor inválido.'); S.sobraV = { m, v: v || 0 }; viewMain(); });
+  on('[data-sm]', 'click', (b, e) => act(null, () => savePlano({ regra: b.dataset.sm }, `escolheu a divisão ${REGRAS[b.dataset.sm].n}`))(e));
+  on('[data-goc]', 'click', () => { S.tab = 'casa'; S.casaSeg = 'enxoval'; S.wSt = 'ess'; S.wRoom = ''; viewMain(); scrollTo(0, 0); });
+  on('[data-sdel]', 'click', (b, e) => act(null, () => (confirm('Tirar só desta conta da sobra? A compra ou o pagamento continua anotado no app.') ? removeMany([b.dataset.sdel]) : false))(e));
+  // depois de usar uma parte, o valor digitado diminui junto
+  const spent = (v) => { if (S.sobraV?.m === m) S.sobraV.v = r2(Math.max(0, S.sobraV.v - v)); };
+  on('[data-sdo]', 'click', (b, e) => act(b, async () => {
+    const s = A.steps[Number(b.dataset.sdo)], label = s.kind === 'compra' ? `Quanto custou ${baseName(s.w)}?` : s.kind === 'divida' ? `Quanto pagaram a mais em ${s.l.name}?` : s.kind === 'livre' ? 'Quanto separaram?' : 'Quanto guardaram?';
+    if ((s.kind === 'reserva' || s.kind === 'guardar') && !model.groupByKey('cofrinho')) { S.planSeg = 'guardar'; toast('Crie o cofrinho primeiro.'); viewMain(); return false; }
+    const t = prompt(label, num(s.v)); if (t === null) return false;
+    const v = parseMoney(t); if (Number.isNaN(v) || v <= 0) { toast('Valor inválido.'); return false; }
+    if (s.kind === 'divida' && v > s.rest + 0.009) { toast(`Só faltam ${brl(s.rest)} nos próximos meses.`); return false; }
+    if (s.kind === 'compra') {
+      await saveMany([buy(s.w, 99, v), { type: 'sobra', k: 'compra', m, v, name: baseName(s.w) }], `comprou "${baseName(s.w)}" com a sobra 🛍️`);
+    } else if (s.kind === 'divida') {
+      const a = anticipate(s.l, m, v);
+      await saveMany([a.line, ...(a.solto ? [{ type: 'sobra', k: 'divida', m, v, name: `Adiantado: ${s.l.name}` }] : [])], `adiantou ${brl(v)} de ${s.l.name} 💪`);
+    } else if (s.kind === 'livre') await save({ type: 'sobra', k: 'livre', m, v, name: 'Livre para vocês' }, `separou ${brl(v)} livres 🎈`);
+    else await save(deposit(pot || { type: 'line', group: model.groupByKey('cofrinho').id, name: 'Extra que sobrou', sys: 'sobra', order: 99, vals: {} }, m, v), `guardou ${brl(v)} da sobra 🐷`);
+    spent(v);
+  }, 'Boa! Anotado. 💜')(e));
+}
+
 function tabPlano(root) {
   const m = S.month, st = monthStats(model, m), P = model.plano, start = P?.inicio || nowMonth();
   const T = planTotals(model, start), sv = savings(model, P, nowMonth());
@@ -710,7 +774,8 @@ function tabPlano(root) {
 
   const seg = S.planSeg || 'quitar', part = (k, h) => (seg === k ? h : '');
   root.innerHTML = `
-  <div class="segtabs">${[['quitar', 'Quitar'], ['mes', 'Mês a mês'], ['guardar', 'Guardar'], ['passos', 'Passos']].map(([k, l]) => `<button data-ps="${k}" class="${seg === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="segtabs five">${[['quitar', 'Quitar'], ['sobrou', 'Sobrou'], ['mes', 'Mês a mês'], ['guardar', 'Guardar'], ['passos', 'Passos']].map(([k, l]) => `<button data-ps="${k}" class="${seg === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  ${part('sobrou', '<div id="sobrou"></div>')}
   ${part('quitar', `  <section class="hero">
     <small>Falta quitar</small>
     <div class="hero-v">${brl(T.rest)}</div>
@@ -789,6 +854,8 @@ function tabPlano(root) {
     <p class="muted small">Conta em dia não suja o nome. Dívida negativada pode ficar no cadastro por até 5 anos.</p>
   </section>
   <form id="f-step" class="card step-add"><input name="t" placeholder="+ novo passo" maxlength="200" required><select name="f" aria-label="Parte do plano">${[...new Set([...fases, ...FASES])].map(f => `<option>${esc(f)}</option>`).join('')}</select><button class="btn small">Adicionar</button></form>`)}`;
+  if (seg === 'sobrou') viewSobrou($('#sobrou', root));
+  keepOn(root);
   $$('[data-ps]', root).forEach(b => b.addEventListener('click', () => { S.planSeg = b.dataset.ps; viewMain(); scrollTo(0, 0); }));
 
   bindMonth(root);
@@ -1337,7 +1404,7 @@ function tabCasa(root) {
   $$('[data-cs]', root).forEach(b => b.addEventListener('click', () => { S.casaSeg = b.dataset.cs; S.wRoom = ''; S.wSt = 'falta'; S.wBuy = S.wEdit = null; viewMain(); }));
   ({ enxoval: casaEnxoval, nos: r => casaEnxoval(r, true), gastos: casaGastos, mudanca: casaMudanca, mercado: casaMercado }[seg] || casaEnxoval)($('#casa-v', root));
   // mantém a aba e o filtro escolhidos à vista nas faixas que rolam
-  $$('.segtabs, .wf', root).forEach(x => { const o = $('.on', x); if (o) x.scrollLeft = o.offsetLeft - x.offsetLeft - (x.clientWidth - o.offsetWidth) / 2; });
+  keepOn(root);
 }
 const listen = (root) => (q, ev, fn) => $$(q, root).forEach(x => x.addEventListener(ev, e => fn(x, e)));
 

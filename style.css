@@ -563,3 +563,8 @@ input:focus,select:focus,textarea:focus{outline-color:var(--gold)}
 .orc p{margin:4px 0 0}
 .segtabs.five{overflow-x:auto;scrollbar-width:none}.segtabs.five::-webkit-scrollbar{display:none}
 .segtabs.five button{flex:1 0 auto;padding:9px 11px}
+#f-sob{display:flex;align-items:flex-end;gap:8px}#f-sob label{flex:1;min-width:0}#f-sob input{width:100%}#f-sob .btn{min-height:46px}
+.sob{list-style:none;margin:0;padding:0}.sob li{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.sob li>div{flex:1;min-width:0}.sob-i{font-size:22px;line-height:1.2}.sob-t{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.sob-t strong{white-space:nowrap}.sob p{margin:4px 0 8px}
+.rg{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}.rg small{grid-column:1/-1}
